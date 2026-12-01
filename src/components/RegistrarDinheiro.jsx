@@ -24,6 +24,11 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit }) => {
   const [consultandoMachinePay, setConsultandoMachinePay] = useState(false);
   const [erroMachinePay, setErroMachinePay] = useState("");
   const [resumoMachinePay, setResumoMachinePay] = useState(null);
+  // Trocadora de fichas da loja (Blynk): cartão/pix e dinheiro do mês
+  // quando registra o total da loja.
+  const [consultandoBlynk, setConsultandoBlynk] = useState(false);
+  const [erroBlynk, setErroBlynk] = useState("");
+  const [resumoBlynk, setResumoBlynk] = useState(null);
   // Trava contra clique duplo: o ref bloqueia na hora (o state só atualiza
   // no próximo render, então dois cliques seguidos passariam pelo state).
   const enviandoRef = useRef(false);
@@ -150,6 +155,46 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit }) => {
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maquinaSelecionada, mesReferencia, registrarTotalLoja]);
+
+  const consultarBlynk = async () => {
+    if (!registrarTotalLoja || !lojaSelecionada || !mesReferencia) {
+      setResumoBlynk(null);
+      setErroBlynk("");
+      return;
+    }
+
+    try {
+      setConsultandoBlynk(true);
+      setErroBlynk("");
+      const response = await api.get(
+        `/blynk/lojas/${lojaSelecionada}/resumo`,
+        { params: { mes: mesReferencia } },
+      );
+      const mes = response.data.mesReferencia;
+      setResumoBlynk(response.data);
+      if (mes) {
+        setValorCartaoPix(Number(mes.cartaoPix).toFixed(2).replace(".", ","));
+      }
+    } catch (error) {
+      setResumoBlynk(null);
+      // Loja sem trocadora no Blynk: só avisa, o valor é digitado à mão.
+      setErroBlynk(
+        error.response?.data?.error ||
+          "Não foi possível buscar os valores da trocadora no Blynk.",
+      );
+    } finally {
+      setConsultandoBlynk(false);
+    }
+  };
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      consultarBlynk();
+    }, 350);
+
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lojaSelecionada, mesReferencia, registrarTotalLoja]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -523,6 +568,80 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit }) => {
             }}
           />
         </div>
+        {registrarTotalLoja && lojaSelecionada && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: "10px 12px",
+              borderRadius: 8,
+              background: erroBlynk ? "#fff0f0" : "#fffbe6",
+              border: "1px solid #e2cfa3",
+              color: "#a67c52",
+              fontSize: 14,
+            }}
+          >
+            {consultandoBlynk && "Buscando valores da trocadora no Blynk..."}
+            {!consultandoBlynk && erroBlynk && (
+              <>
+                <div>{erroBlynk}</div>
+                <button
+                  type="button"
+                  onClick={consultarBlynk}
+                  style={{
+                    marginTop: 8,
+                    border: "none",
+                    borderRadius: 6,
+                    padding: "6px 10px",
+                    background: "#e2cfa3",
+                    color: "#a67c52",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  Tentar novamente
+                </button>
+              </>
+            )}
+            {!consultandoBlynk && resumoBlynk?.mesReferencia && (
+              <>
+                <div>
+                  Trocadora ({resumoBlynk.trocadora?.nome}): Cartão/Pix R${" "}
+                  {Number(resumoBlynk.mesReferencia.cartaoPix).toFixed(2)} ·
+                  Dinheiro R${" "}
+                  {Number(resumoBlynk.mesReferencia.dinheiro).toFixed(2)} ·
+                  Total R$ {Number(resumoBlynk.mesReferencia.total).toFixed(2)}
+                </div>
+                {resumoBlynk.mesReferencia.origem === "mes_atual_parcial" && (
+                  <div style={{ marginTop: 4, fontSize: 12 }}>
+                    Mês ainda aberto: valor acumulado até agora.
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValorDinheiro(
+                      Number(resumoBlynk.mesReferencia.dinheiro)
+                        .toFixed(2)
+                        .replace(".", ","),
+                    )
+                  }
+                  style={{
+                    marginTop: 8,
+                    border: "none",
+                    borderRadius: 6,
+                    padding: "6px 10px",
+                    background: "#e2cfa3",
+                    color: "#a67c52",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  Usar dinheiro da trocadora
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {!registrarTotalLoja && maquinaSelecionada && (
           <div
             style={{
