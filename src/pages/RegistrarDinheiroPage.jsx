@@ -229,7 +229,8 @@ function ModalBase({ children, onClose, largura = "max-w-lg", fecharComEsc = tru
 
 export function RegistrarDinheiroPage() {
   const { isAdmin } = useAuth();
-  const podeExcluir = isAdmin();
+  // Alterar e excluir: só admin (o backend também barra)
+  const podeGerenciar = isAdmin();
   const [lojas, setLojas] = useState([]);
   const [maquinas, setMaquinas] = useState([]);
   const [registros, setRegistros] = useState([]);
@@ -988,8 +989,8 @@ export function RegistrarDinheiroPage() {
                             destacado={destacadoId === r.id}
                             mostrarMes={!agruparPorMes}
                             onToggle={() => setExpandido(aberto ? null : r.id)}
-                            onEditar={() => abrirEdicao(r)}
-                            onExcluir={podeExcluir ? () => excluirRegistro(r) : null}
+                            onEditar={podeGerenciar ? () => abrirEdicao(r) : null}
+                            onExcluir={podeGerenciar ? () => excluirRegistro(r) : null}
                           />
                         );
                       })}
@@ -1053,7 +1054,7 @@ export function RegistrarDinheiroPage() {
               </div>
               <p className="text-xs text-gray-500 pt-1">
                 🔒 Loja, máquina e mês não podem ser alterados porque o fechamento já foi
-                feito na Machine Pay/CompactPay. Se estiverem errados, {podeExcluir ? "exclua e registre de novo" : "peça a um administrador para excluir e registre de novo"}.
+                feito na Machine Pay/CompactPay. Se estiverem errados, exclua e registre de novo.
               </p>
             </div>
 
@@ -1232,12 +1233,14 @@ function FragmentLinha({ r, aberto, destacado, mostrarMes, onToggle, onEditar, o
             >
               {aberto ? "▾ Fechar" : "▸ Detalhes"}
             </button>
-            <button
-              onClick={onEditar}
-              className="px-2.5 py-1 text-xs rounded-md bg-blue-100 text-blue-800 hover:bg-blue-200 font-semibold"
-            >
-              ✏️ Alterar
-            </button>
+            {onEditar && (
+              <button
+                onClick={onEditar}
+                className="px-2.5 py-1 text-xs rounded-md bg-blue-100 text-blue-800 hover:bg-blue-200 font-semibold"
+              >
+                ✏️ Alterar
+              </button>
+            )}
             {onExcluir && (
               <button
                 onClick={onExcluir}
