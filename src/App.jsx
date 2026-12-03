@@ -453,7 +453,7 @@ function App() {
           <Route
             path="/registrar-dinheiro"
             element={
-              <PrivateRoute roles={["ADMIN", "MACHINEPAY"]}>
+              <PrivateRoute adminOnly>
                 <RegistrarDinheiroPage />
               </PrivateRoute>
             }

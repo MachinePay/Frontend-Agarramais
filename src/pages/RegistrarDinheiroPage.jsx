@@ -301,13 +301,28 @@ export function RegistrarDinheiroPage() {
   );
 
   // Registros enriquecidos (nomes, mês, total, duplicados)
+  //
+  // Duplicado = mesma loja/máquina no mesmo mês E repetindo algum valor:
+  // dois com dinheiro ou dois com cartão/pix. Lançar a loja duas vezes, uma
+  // só com dinheiro e outra só com cartão, não conta. O gasto fixo não entra:
+  // ele é calculado sozinho em todo registro da loja, e Relatório/Gráficos já
+  // usam só o do registro mais recente de cada mês.
   const registrosEnriquecidos = useMemo(() => {
     const contagem = {};
+    const temValor = (r) => ({
+      dinheiro: Number(r.valorDinheiro || 0) > 0,
+      cartao: Number(r.valorCartaoPix || 0) > 0,
+    });
     const base = registros.map((r) => {
       const mes = mesReferenciaDoRegistro(r);
       const chave = `${r.lojaId}|${r.registrarTotalLoja ? "loja" : r.maquinaId || ""}|${mes}`;
-      contagem[chave] = (contagem[chave] || 0) + 1;
+      const valores = temValor(r);
+      contagem[chave] = contagem[chave] || { dinheiro: 0, cartao: 0 };
+      Object.keys(valores).forEach((k) => {
+        if (valores[k]) contagem[chave][k] += 1;
+      });
       return {
+        _valores: valores,
         ...r,
         _mes: mes,
         _chave: chave,
@@ -318,7 +333,13 @@ export function RegistrarDinheiroPage() {
         _total: totalDoRegistro(r),
       };
     });
-    return base.map((r) => ({ ...r, _duplicado: contagem[r._chave] > 1 }));
+    const NOMES = { dinheiro: "dinheiro", cartao: "cartão/pix" };
+    return base.map((r) => {
+      const motivos = Object.keys(NOMES)
+        .filter((k) => r._valores[k] && contagem[r._chave][k] > 1)
+        .map((k) => NOMES[k]);
+      return { ...r, _duplicado: motivos.length > 0, _motivosDuplicado: motivos };
+    });
   }, [registros, lojaPorId, maquinaPorId]);
 
   // Máquinas que aparecem no filtro: as da loja escolhida que têm registro
@@ -687,8 +708,9 @@ export function RegistrarDinheiroPage() {
         {resumo.duplicados > 0 && !filtros.somenteDuplicados && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">
             <span>
-              ⚠️ <b>{resumo.duplicados}</b> registro(s) parecem duplicados (mesma loja/máquina
-              no mesmo mês). Vale conferir.
+              ⚠️ <b>{resumo.duplicados}</b> registro(s) parecem duplicados: mesma loja/máquina
+              no mesmo mês com <b>dinheiro</b> ou <b>cartão/pix</b> lançado mais de uma vez.
+              Vale conferir.
             </span>
             <button
               onClick={() => setFiltros({ ...FILTROS_INICIAIS, somenteDuplicados: true })}
@@ -1188,9 +1210,9 @@ function FragmentLinha({ r, aberto, destacado, mostrarMes, onToggle, onEditar, o
             {r._duplicado && (
               <span
                 className="rounded-full bg-orange-100 text-orange-800 px-2 py-0.5 text-[11px] font-semibold"
-                title="Existe outro registro para a mesma loja/máquina no mesmo mês"
+                title="Outro registro da mesma loja/máquina no mesmo mês também tem esse valor"
               >
-                ⚠️ Possível duplicado
+                ⚠️ {r._motivosDuplicado.join(", ")} repetido
               </span>
             )}
             {r.observacoes?.trim() && (
