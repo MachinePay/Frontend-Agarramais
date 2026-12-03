@@ -161,6 +161,7 @@ const FILTROS_INICIAIS = {
   valorMax: "",
   somenteComObservacao: false,
   somenteDuplicados: false,
+  autor: "",
 };
 
 const POR_PAGINA = 30;
@@ -355,6 +356,14 @@ export function RegistrarDinheiroPage() {
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }, [registrosEnriquecidos, filtros.lojaId, maquinaPorId]);
 
+  const autoresDoFiltro = useMemo(
+    () =>
+      [...new Set(registros.map((r) => r.registradoPorNome).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [registros],
+  );
+
   const lojasDoFiltro = useMemo(() => {
     const ids = new Set(registrosEnriquecidos.map((r) => r.lojaId));
     return lojas
@@ -379,11 +388,16 @@ export function RegistrarDinheiroPage() {
       if (filtros.valorMax !== "" && max !== null && r._total > max) return false;
       if (filtros.somenteComObservacao && !r.observacoes?.trim()) return false;
       if (filtros.somenteDuplicados && !r._duplicado) return false;
+      if (filtros.autor === "__sem__" && r.registradoPorNome) return false;
+      if (filtros.autor && filtros.autor !== "__sem__" && r.registradoPorNome !== filtros.autor)
+        return false;
       if (busca) {
         const texto = [
           r._lojaNome,
           r._maquinaNome,
           r.observacoes,
+          r.registradoPorNome,
+          r.alteradoPorNome,
           nomeDoMes(r._mes),
           String(r.id),
         ]
@@ -487,6 +501,11 @@ export function RegistrarDinheiroPage() {
     chipsAtivos.push({ label: `Total ≤ R$ ${filtros.valorMax}`, limpar: () => setFiltro("valorMax", "") });
   if (filtros.somenteComObservacao)
     chipsAtivos.push({ label: "Com observação", limpar: () => setFiltro("somenteComObservacao", false) });
+  if (filtros.autor)
+    chipsAtivos.push({
+      label: filtros.autor === "__sem__" ? "Sem autor (antigos)" : `Registrado por: ${filtros.autor}`,
+      limpar: () => setFiltro("autor", ""),
+    });
   if (filtros.somenteDuplicados)
     chipsAtivos.push({ label: "Possíveis duplicados", limpar: () => setFiltro("somenteDuplicados", false) });
 
@@ -730,7 +749,7 @@ export function RegistrarDinheiroPage() {
                 type="text"
                 value={filtros.busca}
                 onChange={(e) => setFiltro("busca", e.target.value)}
-                placeholder="Digite loja, máquina, mês ou parte da observação..."
+                placeholder="Digite loja, máquina, mês, quem registrou ou parte da observação..."
                 className={inputClass}
               />
             </div>
@@ -861,11 +880,27 @@ export function RegistrarDinheiroPage() {
             onClick={() => setMostrarFiltrosAvancados((v) => !v)}
             className="text-sm font-semibold text-amber-700 hover:underline"
           >
-            {mostrarFiltrosAvancados ? "▾ Esconder filtros avançados" : "▸ Mais filtros (valor, observação, duplicados)"}
+            {mostrarFiltrosAvancados ? "▾ Esconder filtros avançados" : "▸ Mais filtros (quem registrou, valor, observação, duplicados)"}
           </button>
 
           {mostrarFiltrosAvancados && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end rounded-lg bg-white/60 p-3 border border-gray-200">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end rounded-lg bg-white/60 p-3 border border-gray-200">
+              <div>
+                <label className={labelClass}>👤 Registrado por</label>
+                <select
+                  value={filtros.autor}
+                  onChange={(e) => setFiltro("autor", e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Qualquer pessoa</option>
+                  {autoresDoFiltro.map((nome) => (
+                    <option key={nome} value={nome}>
+                      {nome}
+                    </option>
+                  ))}
+                  <option value="__sem__">Sem autor (registros antigos)</option>
+                </select>
+              </div>
               <div>
                 <label className={labelClass}>Total mínimo (R$)</label>
                 <input
@@ -1239,10 +1274,14 @@ function FragmentLinha({ r, aberto, destacado, mostrarMes, onToggle, onEditar, o
         </td>
         <td className="px-4 py-3 whitespace-nowrap text-gray-600 text-xs">
           {formatDateTime(r.createdAt)}
+          {r.registradoPorNome && (
+            <div className="text-[11px] text-gray-700">👤 {r.registradoPorNome}</div>
+          )}
           {r.updatedAt &&
             Math.abs(new Date(r.updatedAt) - new Date(r.createdAt)) > 60 * 1000 && (
               <div className="text-[11px] text-amber-700">
                 ✏️ alterado {formatDateTime(r.updatedAt)}
+                {r.alteradoPorNome ? ` por ${r.alteradoPorNome}` : ""}
               </div>
             )}
         </td>
@@ -1285,6 +1324,26 @@ function FragmentLinha({ r, aberto, destacado, mostrarMes, onToggle, onEditar, o
                   {new Date(r.fim).toLocaleDateString("pt-BR")}
                 </p>
                 <p className="text-gray-500 text-xs mt-1">Registro #{r.id}</p>
+                <h4 className="font-bold text-gray-700 mt-3 mb-1">Quem fez</h4>
+                <p>
+                  👤 Registrado por:{" "}
+                  {r.registradoPorNome ? (
+                    <b>{r.registradoPorNome}</b>
+                  ) : (
+                    <span className="text-gray-400" title="Antes de dezembro/2026 o sistema não gravava quem registrou">
+                      não informado (registro antigo)
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-gray-500">em {formatDateTime(r.createdAt)}</p>
+                {r.alteradoPorNome && (
+                  <>
+                    <p className="mt-1">
+                      ✏️ Alterado por: <b>{r.alteradoPorNome}</b>
+                    </p>
+                    <p className="text-xs text-gray-500">em {formatDateTime(r.updatedAt)}</p>
+                  </>
+                )}
               </div>
               <div>
                 <h4 className="font-bold text-gray-700 mb-1">Cartão / Pix</h4>
