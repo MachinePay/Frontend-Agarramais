@@ -110,6 +110,11 @@ const Sangrias = lazy(() =>
 const PedidosNotasFiscais = lazy(() =>
   import("./pages/PedidosNotasFiscais").then((m) => ({ default: m.PedidosNotasFiscais })),
 );
+const RegistrarDinheiroPage = lazy(() =>
+  import("./pages/RegistrarDinheiroPage").then((m) => ({
+    default: m.RegistrarDinheiroPage,
+  })),
+);
 const GastosVariaveis = lazy(() =>
   import("./pages/GastosVariaveis").then((m) => ({ default: m.GastosVariaveis })),
 );
@@ -442,6 +447,14 @@ function App() {
             element={
               <PrivateRoute>
                 <Sangrias />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/registrar-dinheiro"
+            element={
+              <PrivateRoute roles={["ADMIN", "MACHINEPAY"]}>
+                <RegistrarDinheiroPage />
               </PrivateRoute>
             }
           />

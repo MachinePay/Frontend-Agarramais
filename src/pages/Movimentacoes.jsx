@@ -9,7 +9,6 @@ import {
   AlertBox,
   ConfirmDialog,
 } from "../components/UIComponents";
-import RegistrarDinheiro from "../components/RegistrarDinheiro";
 import LancarGastoVariavel from "../components/LancarGastoVariavel";
 import { PageLoader } from "../components/Loading";
 import { useAuth } from "../contexts/AuthContext";
@@ -18,7 +17,7 @@ import {
   obterFotoUltimaMovimentacao,
   limparFotoUltimaMovimentacao,
 } from "../services/fotoUltimaMovimentacaoDb";
-import { ehEquipeOperacional, ehGestao } from "../utils/cargos";
+import { ehGestao } from "../utils/cargos";
 
 const CHAVE_ULTIMA_MENSAGEM_WHATSAPP = "ultimaMensagemMovimentacaoWhatsapp";
 
@@ -266,7 +265,6 @@ function NumeroMaquina({ label, value, tone = "slate" }) {
 export function Movimentacoes() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [modalRegistrarDinheiro, setModalRegistrarDinheiro] = useState(false);
   const [modalGastoVariavel, setModalGastoVariavel] = useState(false);
   const { usuario } = useAuth();
 
@@ -1811,14 +1809,6 @@ export function Movimentacoes() {
             >
               Sangria
             </button>
-            {!ehEquipeOperacional(usuario?.role) && (
-              <button
-                className="px-6 py-2 bg-blue-700 text-white rounded hover:bg-blue-800 font-bold shadow text-base"
-                onClick={() => setModalRegistrarDinheiro(true)}
-              >
-                Registrar Dinheiro
-              </button>
-            )}
             <button
               className="px-6 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-700 font-bold shadow text-base"
               onClick={() => setModalGastoVariavel(true)}
@@ -1880,78 +1870,6 @@ export function Movimentacoes() {
             </div>
           </div>
         )}
-        {/* Modal Registrar Dinheiro */}
-        {modalRegistrarDinheiro && (
-          <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-            <div
-              className="bg-white rounded-lg p-6 shadow-lg relative"
-              style={{ minWidth: 520 }}
-            >
-              <button
-                onClick={() => setModalRegistrarDinheiro(false)}
-                style={{
-                  position: "absolute",
-                  top: 12,
-                  right: 16,
-                  fontSize: 22,
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#888",
-                }}
-                aria-label="Fechar"
-              >
-                ×
-              </button>
-              <RegistrarDinheiro
-                lojas={lojas}
-                maquinas={maquinas}
-                onSubmit={async (data) => {
-                  try {
-                    setError("");
-                    setSuccess("");
-                    const response = await api.post("/registro-dinheiro", data);
-                    // Máquina com os dois IDs fecha nos dois sistemas;
-                    // junta as mensagens de cada um.
-                    const mensagemFechamento = (fechamento, nome) => {
-                      if (!fechamento?.executado) return null;
-                      if (fechamento.concluido) {
-                        return fechamento.jaExistia
-                          ? `esse período já estava fechado na ${nome}`
-                          : `fechamento concluído na ${nome}`;
-                      }
-                      return `a ${nome} não confirmou o fechamento${
-                        fechamento.erro ? ` (${fechamento.erro})` : ""
-                      }`;
-                    };
-                    const mensagens = [
-                      mensagemFechamento(
-                        response.data?.fechamentoMachinePay,
-                        "Machine Pay",
-                      ), //teste para o deploy
-                      mensagemFechamento(
-                        response.data?.fechamentoCompactPay,
-                        "CompactPay",
-                      ),
-                    ].filter(Boolean);
-                    setSuccess(
-                      mensagens.length
-                        ? `Registro salvo: ${mensagens.join("; ")}.`
-                        : "Registro de dinheiro salvo com sucesso!",
-                    );
-                    setModalRegistrarDinheiro(false);
-                  } catch (err) {
-                    setError(
-                      err?.response?.data?.error ||
-                        "Erro ao registrar dinheiro.",
-                    );
-                  }
-                }}
-              />
-            </div>
-          </div>
-        )}
-
         {error && (
           <AlertBox type="error" message={error} onClose={() => setError("")} />
         )}

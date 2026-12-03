@@ -58,6 +58,9 @@ export function Navbar() {
   if (usuario?.role !== "COMERCIAL") {
     links.push({ to: "/", label: "📊 Dashboard" });
     links.push({ to: "/movimentacoes", label: "📦 Movimentações" });
+    if (hasRole("ADMIN", "MACHINEPAY")) {
+      links.push({ to: "/registrar-dinheiro", label: "💰 Registrar Dinheiro" });
+    }
     links.push({ to: "/manutencao", label: "🛠️ Manutenção" });
     if (!ehEquipeOperacional(usuario?.role)) {
       links.push({ to: "/maquinas", label: "🎮 Máquinas" });

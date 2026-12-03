@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../services/api";
 
-const RegistrarDinheiro = ({ lojas, maquinas, onSubmit }) => {
+const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
   const obterMesAnteriorPadrao = () => {
     const hoje = new Date();
     const mesAnterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
@@ -278,7 +278,7 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit }) => {
       {/* Botão Voltar no topo à esquerda */}
       <button
         type="button"
-        onClick={() => window.history.back()}
+        onClick={() => (onVoltar ? onVoltar() : window.history.back())}
         style={{
           top: 16,
           left: 16,
