@@ -166,6 +166,12 @@ const FILTROS_INICIAIS = {
 
 const POR_PAGINA = 30;
 
+// A conferência de duplicados começa em dezembro/2026 (quando o sistema
+// passou a gravar quem registrou). Registros feitos antes não entram.
+const INICIO_CONFERENCIA_DUPLICADOS = new Date(2026, 11, 1);
+const entraNaConferencia = (r) =>
+  new Date(r.createdAt) >= INICIO_CONFERENCIA_DUPLICADOS;
+
 // ---------------------------------------------------------------------------
 // Componentes pequenos
 // ---------------------------------------------------------------------------
@@ -317,7 +323,7 @@ export function RegistrarDinheiroPage() {
     const base = registros.map((r) => {
       const mes = mesReferenciaDoRegistro(r);
       const chave = `${r.lojaId}|${r.registrarTotalLoja ? "loja" : r.maquinaId || ""}|${mes}`;
-      const valores = temValor(r);
+      const valores = entraNaConferencia(r) ? temValor(r) : { dinheiro: false, cartao: false };
       contagem[chave] = contagem[chave] || { dinheiro: 0, cartao: 0 };
       Object.keys(valores).forEach((k) => {
         if (valores[k]) contagem[chave][k] += 1;
@@ -729,7 +735,7 @@ export function RegistrarDinheiroPage() {
             <span>
               ⚠️ <b>{resumo.duplicados}</b> registro(s) parecem duplicados: mesma loja/máquina
               no mesmo mês com <b>dinheiro</b> ou <b>cartão/pix</b> lançado mais de uma vez.
-              Vale conferir.
+              Vale conferir. <span className="text-orange-700">(Só registros feitos a partir de 01/12/2026.)</span>
             </span>
             <button
               onClick={() => setFiltros({ ...FILTROS_INICIAIS, somenteDuplicados: true })}
