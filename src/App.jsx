@@ -92,6 +92,9 @@ const QrCodesMachinePay = lazy(() =>
 const CreditosRemotos = lazy(() =>
   import("./pages/CreditosRemotos").then((m) => ({ default: m.CreditosRemotos })),
 );
+const Trocadoras = lazy(() =>
+  import("./pages/Trocadoras").then((m) => ({ default: m.Trocadoras })),
+);
 const Correios = lazy(() =>
   import("./pages/Correios").then((m) => ({ default: m.Correios })),
 );
@@ -407,6 +410,14 @@ function App() {
             element={
               <PrivateRoute adminOnly>
                 <CreditosRemotos />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/trocadoras"
+            element={
+              <PrivateRoute adminOnly>
+                <Trocadoras />
               </PrivateRoute>
             }
           />

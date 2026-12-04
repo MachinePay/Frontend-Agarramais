@@ -111,6 +111,7 @@ export function Navbar() {
     }
     if (usuario?.role === "ADMIN") {
       links.push({ to: "/creditos-remotos", label: "🎟️ Vouchers Remotos" });
+      links.push({ to: "/trocadoras", label: "🪙 Trocadoras" });
     }
   }
   const comercialLinks = [];
