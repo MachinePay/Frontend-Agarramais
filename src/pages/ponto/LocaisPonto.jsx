@@ -3,10 +3,16 @@ import api from "../../services/api";
 import { Modal } from "../../components/UIComponents";
 import { formatarDistancia, linkDoMapa, mensagemDeErro, pegarLocalizacao } from "../../utils/ponto";
 
-// Lê "lat, lng" ou um link do Google Maps (…/@lat,lng… ou …?q=lat,lng)
+// Lê "lat, lng" ou um link completo do Google Maps (pino !3d…!4d…, ?q=lat,lng
+// ou o centro @lat,lng). Link curto (maps.app.goo.gl) vai para o backend.
 const lerCoordenadas = (textoColado) => {
   const texto = String(textoColado || "");
-  const padroes = [/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/];
+  const padroes = [
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/,
+  ];
   for (const padrao of padroes) {
     const achou = texto.match(padrao);
     if (achou) return { latitude: Number(achou[1]), longitude: Number(achou[2]) };
@@ -59,7 +65,22 @@ export function LocaisPonto() {
 
   const colar = (valor) => {
     const coords = lerCoordenadas(valor);
-    setEditando((atual) => ({ ...atual, colado: valor, ...(coords || {}) }));
+    setEditando((atual) => ({ ...atual, colado: valor, erroLink: "", lendoLink: false, ...(coords || {}) }));
+    if (coords || !/^https?:\/\//i.test(valor.trim())) return;
+    // Link curto do Maps: o backend segue o link e devolve as coordenadas
+    setEditando((atual) => ({ ...atual, lendoLink: true }));
+    api
+      .get("/ponto/admin/resolver-link", { params: { url: valor.trim() } })
+      .then(({ data }) =>
+        setEditando((atual) =>
+          atual?.colado === valor ? { ...atual, lendoLink: false, latitude: data.latitude, longitude: data.longitude, precisao: null } : atual,
+        ),
+      )
+      .catch((e) =>
+        setEditando((atual) =>
+          atual?.colado === valor ? { ...atual, lendoLink: false, erroLink: mensagemDeErro(e, "Não achei as coordenadas nesse link.") } : atual,
+        ),
+      );
   };
 
   const salvar = async () => {
@@ -171,10 +192,14 @@ export function LocaisPonto() {
                 type="text"
                 value={editando.colado}
                 onChange={(e) => colar(e.target.value)}
-                placeholder="https://maps.google.com/...@-23.55,-46.63..."
+                placeholder="https://maps.app.goo.gl/... ou -23.55, -46.63"
                 className="input-field"
               />
-              {editando.latitude !== null ? (
+              {editando.lendoLink ? (
+                <p className="mt-2 text-sm text-gray-500">🔎 Lendo o link do Maps...</p>
+              ) : editando.erroLink ? (
+                <p className="mt-2 text-sm text-rose-600">{editando.erroLink}</p>
+              ) : editando.latitude !== null ? (
                 <p className="mt-2 text-sm text-emerald-700">
                   ✅ Marcado ({Number(editando.latitude).toFixed(5)}, {Number(editando.longitude).toFixed(5)})
                   {editando.precisao ? ` · precisão ${editando.precisao} m` : ""} ·{" "}
