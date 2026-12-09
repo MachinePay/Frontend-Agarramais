@@ -6,6 +6,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { IAgarraAssistente } from "../components/IAgarraAssistente";
 import { PageLoader } from "../components/Loading";
+import { CampoAdiado } from "../components/CampoAdiado";
 import { Badge } from "../components/UIComponents";
 import AlertAdmin from "../components/AlertAdmin";
 import LancarGastoVariavel from "../components/LancarGastoVariavel";
@@ -2262,55 +2263,41 @@ export function Dashboard() {
 
     let ativo = true;
 
+    // Estoque e produto atual de cada máquina da loja. Antes: baixava o
+    // histórico inteiro de movimentações de cada máquina e redesenhava a tela
+    // 2x por máquina. Agora: só a última movimentação (o backend ordena por
+    // dataColeta DESC), os produtos já carregados e uma atualização só.
     const carregarResumoMaquinas = async () => {
       try {
-        const produtosRes = await api.get("/produtos");
-        const produtos = Array.isArray(produtosRes.data)
-          ? produtosRes.data
-          : [];
+        const listaProdutos = produtos.length
+          ? produtos
+          : (await api.get("/produtos").catch(() => ({ data: [] }))).data || [];
+        const produtoPorId = new Map(listaProdutos.map((produto) => [produto.id, produto]));
 
-        await Promise.all(
+        const resultados = await Promise.all(
           maquinasDaLoja.map(async (maquina) => {
             try {
               const [estoqueRes, movRes] = await Promise.all([
                 api.get(`/maquinas/${maquina.id}/estoque`),
-                api.get(`/movimentacoes?maquinaId=${maquina.id}`),
+                api.get("/movimentacoes", { params: { maquinaId: maquina.id, limite: 1 } }),
               ]);
-
-              if (!ativo) return;
-
-              setEstoqueMaquinas((prev) => ({
-                ...prev,
-                [maquina.id]: estoqueRes.data.estoqueAtual ?? 0,
-              }));
-
-              const movimentacoesMaquina = Array.isArray(movRes.data)
-                ? [...movRes.data].sort(
-                    (a, b) =>
-                      new Date(b.dataColeta || b.createdAt) -
-                      new Date(a.dataColeta || a.createdAt),
-                  )
-                : [];
-
-              const produtoId =
-                movimentacoesMaquina[0]?.detalhesProdutos?.[0]?.produtoId;
-              const ultimoProduto = produtoId
-                ? produtos.find((produto) => produto.id === produtoId) || null
-                : null;
-
-              setProdutoAtualMaquinas((prev) => ({
-                ...prev,
-                [maquina.id]: ultimoProduto,
-              }));
+              const produtoId = movRes.data?.[0]?.detalhesProdutos?.[0]?.produtoId;
+              return {
+                id: maquina.id,
+                estoque: estoqueRes.data?.estoqueAtual ?? 0,
+                produto: produtoId ? produtoPorId.get(produtoId) || null : null,
+              };
             } catch {
-              if (!ativo) return;
-              setProdutoAtualMaquinas((prev) => ({
-                ...prev,
-                [maquina.id]: null,
-              }));
+              return { id: maquina.id, estoque: undefined, produto: null };
             }
           }),
         );
+        if (!ativo) return;
+
+        setEstoqueMaquinas(
+          Object.fromEntries(resultados.filter((r) => r.estoque !== undefined).map((r) => [r.id, r.estoque])),
+        );
+        setProdutoAtualMaquinas(Object.fromEntries(resultados.map((r) => [r.id, r.produto])));
       } catch {
         if (!ativo) return;
       }
@@ -3849,7 +3836,7 @@ export function Dashboard() {
           {/* Barra de Pesquisa - Visível apenas quando não há seleção */}
           {!lojaSelecionada && !maquinaSelecionada && (
             <div className="relative mb-6">
-              <input
+              <CampoAdiado
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -4327,7 +4314,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Total Pré
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.totalPre}
                                         onChange={(e) =>
@@ -4343,7 +4330,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Total Atual
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.totalPos}
                                         onChange={(e) =>
@@ -4359,7 +4346,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Saíram
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.sairam}
                                         onChange={(e) =>
@@ -4375,7 +4362,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Abastecidas
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.abastecidas}
                                         onChange={(e) =>
@@ -4391,7 +4378,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Fichas
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.fichas}
                                         onChange={(e) =>
@@ -4407,7 +4394,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Contador IN
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.contadorIn}
                                         onChange={(e) =>
@@ -4423,7 +4410,7 @@ export function Dashboard() {
                                       <label className="block text-xs font-semibold text-gray-700 mb-1">
                                         Contador OUT
                                       </label>
-                                      <input
+                                      <CampoAdiado
                                         type="number"
                                         value={movimentacaoForm.contadorOut}
                                         onChange={(e) =>
@@ -4498,7 +4485,7 @@ export function Dashboard() {
                                                 </option>
                                               ))}
                                             </select>
-                                            <input
+                                            <CampoAdiado
                                               type="number"
                                               min="0"
                                               value={produto.quantidadeSaiu}
@@ -4512,7 +4499,7 @@ export function Dashboard() {
                                               className="input-field"
                                               placeholder="Saiu"
                                             />
-                                            <input
+                                            <CampoAdiado
                                               type="number"
                                               min="0"
                                               value={
@@ -4529,7 +4516,7 @@ export function Dashboard() {
                                               placeholder="Abastecida"
                                             />
                                             <div className="flex gap-2">
-                                              <input
+                                              <CampoAdiado
                                                 type="number"
                                                 min="0"
                                                 value={produto.retiradaProduto}
