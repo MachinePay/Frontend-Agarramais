@@ -27,85 +27,22 @@ const VAZIO = { nome: "", raioMetros: 150, latitude: null, longitude: null, cola
 export function LocaisPonto() {
   const [locais, setLocais] = useState(null);
   const [erro, setErro] = useState("");
-  const [editando, setEditando] = useState(null); // null | { id?, ...form }
-  const [salvando, setSalvando] = useState(false);
-  const [buscandoLocal, setBuscandoLocal] = useState(false);
-  const [erroForm, setErroForm] = useState("");
+  const [aberto, setAberto] = useState(null); // null | { local } (local null = nova)
 
-  const carregar = useCallback(async () => {
-    try {
-      const { data } = await api.get("/ponto/admin/locais");
-      setLocais(data);
-    } catch (e) {
-      setErro(mensagemDeErro(e, "Erro ao carregar as lojas"));
-    }
-  }, []);
+  const carregar = useCallback(
+    () =>
+      api
+        .get("/ponto/admin/locais")
+        .then(({ data }) => setLocais(data))
+        .catch((e) => setErro(mensagemDeErro(e, "Erro ao carregar as lojas"))),
+    [],
+  );
 
   useEffect(() => {
     carregar();
   }, [carregar]);
 
-  const abrir = (local) => {
-    setErroForm("");
-    setEditando(local ? { ...VAZIO, ...local, colado: "" } : { ...VAZIO });
-  };
-
-  const usarMinhaLocalizacao = async () => {
-    setBuscandoLocal(true);
-    setErroForm("");
-    try {
-      const posicao = await pegarLocalizacao();
-      setEditando((atual) => ({ ...atual, latitude: posicao.latitude, longitude: posicao.longitude, precisao: posicao.precisao }));
-    } catch (e) {
-      setErroForm(e.message);
-    } finally {
-      setBuscandoLocal(false);
-    }
-  };
-
-  const colar = (valor) => {
-    const coords = lerCoordenadas(valor);
-    setEditando((atual) => ({ ...atual, colado: valor, erroLink: "", lendoLink: false, ...(coords || {}) }));
-    if (coords || !/^https?:\/\//i.test(valor.trim())) return;
-    // Link curto do Maps: o backend segue o link e devolve as coordenadas
-    setEditando((atual) => ({ ...atual, lendoLink: true }));
-    api
-      .get("/ponto/admin/resolver-link", { params: { url: valor.trim() } })
-      .then(({ data }) =>
-        setEditando((atual) =>
-          atual?.colado === valor ? { ...atual, lendoLink: false, latitude: data.latitude, longitude: data.longitude, precisao: null } : atual,
-        ),
-      )
-      .catch((e) =>
-        setEditando((atual) =>
-          atual?.colado === valor ? { ...atual, lendoLink: false, erroLink: mensagemDeErro(e, "Não achei as coordenadas nesse link.") } : atual,
-        ),
-      );
-  };
-
-  const salvar = async () => {
-    setErroForm("");
-    if (!editando.nome.trim()) return setErroForm("Dê um nome para a loja.");
-    if (editando.latitude === null) return setErroForm("Marque onde fica a loja: use sua localização ou cole o link do Google Maps.");
-    setSalvando(true);
-    try {
-      const corpo = {
-        nome: editando.nome,
-        latitude: editando.latitude,
-        longitude: editando.longitude,
-        raioMetros: Number(editando.raioMetros),
-        ativo: editando.ativo !== false,
-      };
-      if (editando.id) await api.put(`/ponto/admin/locais/${editando.id}`, corpo);
-      else await api.post("/ponto/admin/locais", corpo);
-      setEditando(null);
-      carregar();
-    } catch (e) {
-      setErroForm(mensagemDeErro(e, "Erro ao salvar"));
-    } finally {
-      setSalvando(false);
-    }
-  };
+  const abrir = (local) => setAberto({ local });
 
   const alternarAtivo = async (local) => {
     try {
@@ -163,15 +100,93 @@ export function LocaisPonto() {
         ))}
       </div>
 
-      {editando && (
-        <Modal isOpen onClose={() => !salvando && setEditando(null)} title={editando.id ? "Editar loja" : "Nova loja"} size="sm">
+      {aberto && (
+        <FormularioLoja
+          local={aberto.local}
+          aoFechar={() => setAberto(null)}
+          aoSalvar={() => {
+            setAberto(null);
+            carregar();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// Formulário da loja com estado próprio: digitar aqui só redesenha o
+// formulário, não a aba inteira com a lista de lojas.
+function FormularioLoja({ local, aoFechar, aoSalvar }) {
+  const [editando, setEditando] = useState(() => (local ? { ...VAZIO, ...local, colado: "" } : { ...VAZIO }));
+  const [salvando, setSalvando] = useState(false);
+  const [buscandoLocal, setBuscandoLocal] = useState(false);
+  const [erroForm, setErroForm] = useState("");
+
+  const usarMinhaLocalizacao = async () => {
+    setBuscandoLocal(true);
+    setErroForm("");
+    try {
+      const posicao = await pegarLocalizacao();
+      setEditando((atual) => ({ ...atual, latitude: posicao.latitude, longitude: posicao.longitude, precisao: posicao.precisao, erroLink: "" }));
+    } catch (e) {
+      setErroForm(e.message);
+    } finally {
+      setBuscandoLocal(false);
+    }
+  };
+
+  const colar = (valor) => {
+    const coords = lerCoordenadas(valor);
+    setEditando((atual) => ({ ...atual, colado: valor, erroLink: "", lendoLink: false, ...(coords || {}) }));
+    if (coords || !/^https?:\/\//i.test(valor.trim())) return;
+    // Link curto do Maps: o backend segue o link e devolve as coordenadas
+    setEditando((atual) => ({ ...atual, lendoLink: true }));
+    api
+      .get("/ponto/admin/resolver-link", { params: { url: valor.trim() } })
+      .then(({ data }) =>
+        setEditando((atual) =>
+          atual?.colado === valor ? { ...atual, lendoLink: false, latitude: data.latitude, longitude: data.longitude, precisao: null } : atual,
+        ),
+      )
+      .catch((e) =>
+        setEditando((atual) =>
+          atual?.colado === valor ? { ...atual, lendoLink: false, erroLink: mensagemDeErro(e, "Não achei as coordenadas nesse link.") } : atual,
+        ),
+      );
+  };
+
+  const salvar = async () => {
+    setErroForm("");
+    if (!editando.nome.trim()) return setErroForm("Dê um nome para a loja.");
+    if (editando.latitude === null) return setErroForm("Marque onde fica a loja: use sua localização ou cole o link do Google Maps.");
+    setSalvando(true);
+    try {
+      const corpo = {
+        nome: editando.nome,
+        latitude: editando.latitude,
+        longitude: editando.longitude,
+        raioMetros: Number(editando.raioMetros),
+        ativo: editando.ativo !== false,
+      };
+      if (editando.id) await api.put(`/ponto/admin/locais/${editando.id}`, corpo);
+      else await api.post("/ponto/admin/locais", corpo);
+      aoSalvar();
+    } catch (e) {
+      setErroForm(mensagemDeErro(e, "Erro ao salvar"));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Modal isOpen onClose={() => !salvando && aoFechar()} title={editando.id ? "Editar loja" : "Nova loja"} size="sm">
           <div className="space-y-4 text-left">
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-gray-700">Nome *</span>
               <input
                 type="text"
                 value={editando.nome}
-                onChange={(e) => setEditando({ ...editando, nome: e.target.value })}
+                onChange={(e) => setEditando((atual) => ({ ...atual, nome: e.target.value }))}
+                autoComplete="off"
                 placeholder="Ex.: Girakids Shopping Center"
                 className="input-field"
               />
@@ -192,6 +207,7 @@ export function LocaisPonto() {
                 type="text"
                 value={editando.colado}
                 onChange={(e) => colar(e.target.value)}
+                autoComplete="off"
                 placeholder="https://maps.app.goo.gl/... ou -23.55, -46.63"
                 className="input-field"
               />
@@ -223,7 +239,7 @@ export function LocaisPonto() {
                 max={1000}
                 step={10}
                 value={editando.raioMetros}
-                onChange={(e) => setEditando({ ...editando, raioMetros: e.target.value })}
+                onChange={(e) => setEditando((atual) => ({ ...atual, raioMetros: e.target.value }))}
                 className="w-full"
               />
               <span className="text-xs text-gray-500">
@@ -234,7 +250,7 @@ export function LocaisPonto() {
             {erroForm && <p className="text-sm font-semibold text-rose-600">{erroForm}</p>}
 
             <div className="flex justify-end gap-2 border-t pt-4">
-              <button type="button" onClick={() => setEditando(null)} disabled={salvando} className="btn-outline">
+              <button type="button" onClick={aoFechar} disabled={salvando} className="btn-outline">
                 Cancelar
               </button>
               <button type="button" onClick={salvar} disabled={salvando} className="btn-primary disabled:opacity-50">
@@ -242,8 +258,6 @@ export function LocaisPonto() {
               </button>
             </div>
           </div>
-        </Modal>
-      )}
-    </div>
+    </Modal>
   );
 }
