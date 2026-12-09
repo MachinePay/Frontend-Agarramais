@@ -2,6 +2,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { memo, useEffect, useRef, useState } from "react";
 import { ehEquipeOperacional, nomeCargo } from "../utils/cargos";
+import { PontoNavbar } from "./PontoNavbar";
 
 // memo: não tem props, então só redesenha quando muda usuário, rota ou
 // alertas (antes redesenhava a cada tecla digitada em qualquer tela)
@@ -208,6 +209,12 @@ export const Navbar = memo(function Navbar() {
                 }}
               />
             </Link>
+          </div>
+
+          {/* Ponto (quem bate ponto e usa o resto do sistema; Girakids tem a
+              tela própria) */}
+          <div className="flex min-w-0 flex-1 justify-center">
+            {usuario?.batePonto && usuario?.role !== "GIRAKIDS" && <PontoNavbar />}
           </div>
 
           {/* User Info e Logout */}
