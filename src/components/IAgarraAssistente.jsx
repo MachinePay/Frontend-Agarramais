@@ -1,8 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 
-export function IAgarraAssistente() {
+// Lojas e máquinas só servem para achar a loja/máquina citada num comando de
+// voz. Antes eram baixadas toda vez que qualquer tela abria (o assistente está
+// no PageHeader de ~60 telas), travando o navegador ao ler o JSON. Agora só
+// quando alguém usa a IAgarra, e guardadas por 5 min entre as telas.
+let contextoCache = null;
+const carregarContextoIAgarra = () => {
+  if (!contextoCache || Date.now() - contextoCache.em > 5 * 60 * 1000) {
+    contextoCache = {
+      em: Date.now(),
+      promessa: Promise.all([
+        api.get("/lojas").catch(() => ({ data: [] })),
+        api.get("/maquinas").catch(() => ({ data: [] })),
+      ]).then(([lojasRes, maquinasRes]) => ({ lojas: lojasRes.data || [], maquinas: maquinasRes.data || [] })),
+    };
+  }
+  return contextoCache.promessa;
+};
+
+// memo: o assistente não recebe props, então não precisa redesenhar quando a
+// tela em volta muda (ex.: a cada tecla digitada num filtro)
+export const IAgarraAssistente = memo(function IAgarraAssistente() {
   const navigate = useNavigate();
   const recognitionRef = useRef(null);
   const [status, setStatus] = useState("idle");
@@ -10,38 +30,15 @@ export function IAgarraAssistente() {
   const [transcricao, setTranscricao] = useState("");
   const [assistenteNome, setAssistenteNome] = useState("IAgarra");
   const [contextoPendente, setContextoPendente] = useState("");
-  const [lojas, setLojas] = useState([]);
-  const [maquinas, setMaquinas] = useState([]);
+  // Lojas e máquinas (preenchido quando a IAgarra é usada)
+  const contextoRef = useRef({ lojas: [], maquinas: [] });
 
-  useEffect(() => {
-    let ativo = true;
-
-    const carregarContexto = async () => {
-      try {
-        const [lojasRes, maquinasRes] = await Promise.all([
-          api.get("/lojas").catch(() => ({ data: [] })),
-          api.get("/maquinas").catch(() => ({ data: [] })),
-        ]);
-
-        if (!ativo) return;
-        setLojas(lojasRes.data || []);
-        setMaquinas(maquinasRes.data || []);
-      } catch {
-        if (!ativo) return;
-        setLojas([]);
-        setMaquinas([]);
-      }
-    };
-
-    carregarContexto();
-
-    return () => {
-      ativo = false;
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
-    };
-  }, []);
+  useEffect(
+    () => () => {
+      if (recognitionRef.current) recognitionRef.current.abort();
+    },
+    [],
+  );
 
   const normalizarTexto = useCallback((valor) =>
     String(valor || "")
@@ -79,7 +76,7 @@ export function IAgarraAssistente() {
         .filter(Boolean)
         .map(normalizarTexto);
 
-      const loja = lojas.find((item) => {
+      const loja = contextoRef.current.lojas.find((item) => {
         const nome = normalizarTexto(item.nome);
         const partes = nome.split(/\s+/).filter((parte) => parte.length >= 4);
         return (
@@ -90,7 +87,7 @@ export function IAgarraAssistente() {
 
       return loja?.id ? String(loja.id) : "";
     },
-    [lojas, normalizarTexto],
+    [normalizarTexto],
   );
 
   const extrairNumeroMaquina = useCallback(
@@ -122,7 +119,7 @@ export function IAgarraAssistente() {
       const numero = extrairNumeroMaquina(texto);
       if (!numero) return "";
 
-      const maquina = maquinas
+      const maquina = contextoRef.current.maquinas
         .filter((item) => !lojaId || String(item.lojaId) === String(lojaId))
         .find((item) => {
           const codigo = normalizarTexto(item.codigo);
@@ -139,7 +136,7 @@ export function IAgarraAssistente() {
 
       return maquina?.id ? String(maquina.id) : "";
     },
-    [extrairNumeroMaquina, maquinas, normalizarTexto],
+    [extrairNumeroMaquina, normalizarTexto],
   );
 
   const extrairContador = useCallback(
@@ -266,6 +263,7 @@ export function IAgarraAssistente() {
           resultado?.acao?.abrirFormulario === true &&
           resultado?.acao?.modo === "nova_movimentacao"
         ) {
+          contextoRef.current = await carregarContextoIAgarra();
           abrirMovimentacao(resultado, texto);
           return;
         }
@@ -299,6 +297,9 @@ export function IAgarraAssistente() {
   );
 
   const iniciarEscuta = useCallback(() => {
+    carregarContextoIAgarra().then((contexto) => {
+      contextoRef.current = contexto;
+    });
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -457,4 +458,4 @@ export function IAgarraAssistente() {
       </div>
     </div>
   );
-}
+});

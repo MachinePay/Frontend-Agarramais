@@ -10,6 +10,9 @@ import { ehGestao, normalizarCargo } from "../utils/cargos";
 
 export const AuthContext = createContext({});
 
+// Só a contagem dos alertas (backend novo: { pendentes }; antigo: a lista)
+const contarAlertas = (dados) => (Array.isArray(dados) ? dados.length : Number(dados?.pendentes || 0));
+
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,9 +58,8 @@ export function AuthProvider({ children }) {
   const atualizarAlertasManutencaoCount = useCallback(async () => {
     if (!ehGestao(usuario?.role)) return;
     try {
-      const response = await api.get("/alertas-movimentacao");
-      const dados = response.data;
-      setAlertasManutencaoCount(Array.isArray(dados) ? dados.length : 0);
+      const response = await api.get("/alertas-movimentacao", { params: { apenasContagem: 1 } });
+      setAlertasManutencaoCount(contarAlertas(response.data));
     } catch {
       // Silencioso: não bloqueia a navegação por falha ao buscar alertas.
     }
@@ -68,9 +70,8 @@ export function AuthProvider({ children }) {
 
     const buscar = async () => {
       try {
-        const response = await api.get("/alertas-movimentacao");
-        const dados = response.data;
-        setAlertasManutencaoCount(Array.isArray(dados) ? dados.length : 0);
+        const response = await api.get("/alertas-movimentacao", { params: { apenasContagem: 1 } });
+        setAlertasManutencaoCount(contarAlertas(response.data));
       } catch {
         // Silencioso: não bloqueia a navegação por falha ao buscar alertas.
       }
@@ -90,12 +91,23 @@ export function AuthProvider({ children }) {
 
     buscar();
     buscarCompactPay();
+    // Aba escondida não busca; ao voltar, atualiza na hora
     const intervalId = setInterval(() => {
+      if (document.hidden) return;
       buscar();
       buscarCompactPay();
     }, 30000);
+    const aoVoltar = () => {
+      if (document.hidden) return;
+      buscar();
+      buscarCompactPay();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
 
-    return () => clearInterval(intervalId);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
   }, [usuario?.role]);
 
   const login = async (email, senha) => {

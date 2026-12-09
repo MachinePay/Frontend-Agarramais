@@ -148,7 +148,7 @@ export function Dashboard() {
   // Modal de movimentação de estoque de loja
   {
     mostrarModalMovimentacao && (
-      <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
         <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6">
           <h2 className="text-xl font-bold mb-4">
             Movimentação de Estoque de Loja
@@ -3158,7 +3158,7 @@ export function Dashboard() {
         </div>
 
         {modalGastoVariavel && (
-          <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-6 shadow-lg relative">
               <button
                 onClick={() => setModalGastoVariavel(false)}
@@ -3308,7 +3308,7 @@ export function Dashboard() {
           <>
             {/* Modal de Movimentação de Estoque */}
             {mostrarModalMovimentacao && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
                 <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-8 relative">
                   <button
                     className="absolute top-3 right-3 text-gray-500 hover:text-gray-700 text-2xl"
@@ -5197,7 +5197,7 @@ export function Dashboard() {
 
       {/* Modal de Edição de Estoque */}
       {estoqueEditando && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
             {/* Header do Modal */}
             <div className="bg-linear-to-r from-primary to-accent-yellow p-6 text-white">

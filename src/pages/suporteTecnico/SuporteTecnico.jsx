@@ -244,7 +244,7 @@ export function SuporteTecnico() {
       )}
 
       {itemParaDesativar && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4">
           <div className="bg-slate-900 border border-cyan-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
             <h2 className="text-xl font-bold text-white mb-3">Desativar Item</h2>
             <p className="text-slate-300 mb-6">

@@ -220,7 +220,7 @@ export function BaterPonto() {
 
       {/* Confirmação (e justificativa se estiver longe da loja) */}
       {confirmando && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm" onClick={fecharConfirmacao}>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={fecharConfirmacao}>
           <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white text-slate-900 p-6" onClick={(e) => e.stopPropagation()}>
             {!longe ? (
               <>

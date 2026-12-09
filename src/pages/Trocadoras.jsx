@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox, Badge, Modal, ConfirmDialog } from "../components/UIComponents";
@@ -43,8 +43,8 @@ export function Trocadoras() {
   const [reiniciando, setReiniciando] = useState(null);
   const [liberarAberto, setLiberarAberto] = useState(false);
   const [liberando, setLiberando] = useState(false);
-  const [quantidade, setQuantidade] = useState("");
-  const [motivo, setMotivo] = useState("");
+  // A tabela filtra com o valor "adiado": digitar no filtro não espera a tabela
+  const filtroAdiado = useDeferredValue(filtro);
 
   // Lista de trocadoras + estado de cada uma (resumo da loja)
   const carregar = useCallback(async () => {
@@ -129,8 +129,7 @@ export function Trocadoras() {
     }
   };
 
-  const liberar = async (e) => {
-    e.preventDefault();
+  const liberar = async ({ quantidade, motivo }) => {
     const t = selecionada;
     const qtd = Number(quantidade);
     if (!t?.loja || !Number.isInteger(qtd) || qtd < 1) return;
@@ -145,8 +144,6 @@ export function Trocadoras() {
             : `Liberei ${qtd} ficha(s) na trocadora ${t.loja.nome}.`,
       });
       setLiberarAberto(false);
-      setQuantidade("");
-      setMotivo("");
       await abrir(t);
     } catch (err) {
       setAviso({ type: "error", message: err.response?.data?.error || "Não consegui liberar as fichas." });
@@ -155,14 +152,12 @@ export function Trocadoras() {
     }
   };
 
-  const vendasFiltradas = (detalhe?.vendas || [])
-    .filter((v) => {
-      const f = filtro.trim().toLowerCase();
-      if (!f) return true;
-      return [v.dia, v.hora, v.tipo, String(v.valor), v.final, v.linha].some((x) => String(x || "").toLowerCase().includes(f));
-    })
-    .slice()
-    .reverse();
+  const vendasFiltradas = useMemo(() => {
+    const f = filtroAdiado.trim().toLowerCase();
+    return (detalhe?.vendas || [])
+      .filter((v) => !f || [v.dia, v.hora, v.tipo, String(v.valor), v.final, v.linha].some((x) => String(x || "").toLowerCase().includes(f)))
+      .reverse();
+  }, [detalhe, filtroAdiado]);
 
   if (carregando) return <PageLoader />;
 
@@ -190,7 +185,7 @@ export function Trocadoras() {
               key={t.id}
               type="button"
               onClick={() => abrir(t)}
-              className={`card-gradient text-left transition hover:shadow-lg ${selecionada?.id === t.id ? "ring-2 ring-primary" : ""}`}
+              className={`card-gradient text-left transition hover:shadow-lg ${selecionada?.id === t.id ? "ring-2 ring-amber-500" : ""}`}
             >
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div>
@@ -312,42 +307,66 @@ export function Trocadoras() {
         type="danger"
       />
 
-      <Modal isOpen={liberarAberto} onClose={() => setLiberarAberto(false)} title="Liberar fichas" size="sm">
-        <form onSubmit={liberar} className="space-y-4">
-          <p className="text-sm text-gray-600">Trocadora {selecionada?.loja?.nome}: as fichas saem na hora.</p>
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Quantidade de fichas</label>
-            <input
-              type="number"
-              min={1}
-              max={66}
-              required
-              className="input-field w-full"
-              value={quantidade}
-              onChange={(e) => setQuantidade(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Motivo</label>
-            <input
-              className="input-field w-full"
-              placeholder="Ex.: cliente pagou R$ 30 às 20:47 e as fichas não saíram"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-            />
-          </div>
-          <div className="flex gap-3 justify-end">
-            <button type="button" className="btn-secondary" onClick={() => setLiberarAberto(false)}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn-primary" disabled={liberando}>
-              {liberando ? "Liberando..." : "Liberar"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {liberarAberto && (
+        <LiberarFichasModal
+          loja={selecionada?.loja?.nome}
+          liberando={liberando}
+          aoFechar={() => setLiberarAberto(false)}
+          aoLiberar={liberar}
+        />
+      )}
 
       <Footer />
     </div>
+  );
+}
+
+// Formulário com estado próprio: digitar a quantidade/motivo só redesenha
+// o modal, não a tela inteira com as trocadoras e as vendas
+function LiberarFichasModal({ loja, liberando, aoFechar, aoLiberar }) {
+  const [quantidade, setQuantidade] = useState("");
+  const [motivo, setMotivo] = useState("");
+
+  const enviar = (e) => {
+    e.preventDefault();
+    aoLiberar({ quantidade, motivo });
+  };
+
+  return (
+    <Modal isOpen onClose={aoFechar} title="Liberar fichas" size="sm">
+      <form onSubmit={enviar} className="space-y-4">
+        <p className="text-sm text-gray-600">Trocadora {loja}: as fichas saem na hora.</p>
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-1">Quantidade de fichas</label>
+          <input
+            type="number"
+            min={1}
+            max={66}
+            required
+            className="input-field w-full"
+            value={quantidade}
+            onChange={(e) => setQuantidade(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-gray-700 mb-1">Motivo</label>
+          <input
+            className="input-field w-full"
+            placeholder="Ex.: cliente pagou R$ 30 às 20:47 e as fichas não saíram"
+            value={motivo}
+            autoComplete="off"
+            onChange={(e) => setMotivo(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-3 justify-end">
+          <button type="button" className="btn-secondary" onClick={aoFechar}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn-primary" disabled={liberando}>
+            {liberando ? "Liberando..." : "Liberar"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

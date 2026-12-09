@@ -1,9 +1,11 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ehEquipeOperacional, nomeCargo } from "../utils/cargos";
 
-export function Navbar() {
+// memo: não tem props, então só redesenha quando muda usuário, rota ou
+// alertas (antes redesenhava a cada tecla digitada em qualquer tela)
+export const Navbar = memo(function Navbar() {
   const {
     usuario,
     logout,
@@ -334,4 +336,4 @@ export function Navbar() {
       )}
     </nav>
   );
-}
+});
