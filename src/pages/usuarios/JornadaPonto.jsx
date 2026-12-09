@@ -1,4 +1,4 @@
-import { DIAS_SEMANA, calcularJornada, formatarMinutos } from "../../utils/ponto";
+import { DIAS_SEMANA, calcularJornada, formatarMinutos, formatarReais, horasMensais, valorDaHora } from "../../utils/ponto";
 
 // Segunda primeiro
 const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0];
@@ -139,6 +139,38 @@ export function JornadaPonto({ valor, aoMudar }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Salário: base da hora extra */}
+        <div>
+          <span className="mb-2 block text-sm font-semibold text-gray-800">💰 Salário</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5">
+              <span className="text-sm text-gray-500">R$</span>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={valor.salario ?? ""}
+                onChange={(e) => aoMudar({ salario: e.target.value })}
+                placeholder="0,00"
+                className="w-40 rounded-xl border-2 border-gray-200 bg-white px-3 py-2.5 text-lg font-bold text-gray-900 outline-none focus:border-emerald-500"
+              />
+              <span className="text-sm text-gray-500">por mês</span>
+            </label>
+            {jornadaValida && valor.diasTrabalho.length > 0 && (
+              <p className="text-sm text-gray-600">
+                {valorDaHora(valor.salario, jornada, valor.diasTrabalho.length) > 0 ? (
+                  <>
+                    Valor da hora: <b>{formatarReais(valorDaHora(valor.salario, jornada, valor.diasTrabalho.length))}</b>{" "}
+                    <span className="text-xs text-gray-400">(salário ÷ {horasMensais(jornada, valor.diasTrabalho.length)}h por mês)</span>
+                  </>
+                ) : (
+                  <span className="text-xs text-amber-700">Sem salário a hora extra aparece em horas, mas sem valor em R$.</span>
+                )}
+              </p>
+            )}
           </div>
         </div>
 

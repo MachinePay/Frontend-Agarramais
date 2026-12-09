@@ -10,6 +10,7 @@ import {
   formatarMinutos,
   formatarReais,
   horaParaMinutos,
+  valorDaHora,
   mensagemDeErro,
   minutosParaHora,
 } from "../../utils/ponto";
@@ -17,7 +18,6 @@ import { JornadaPonto } from "../usuarios/JornadaPonto";
 import { RegrasPagamento } from "./RegrasPagamento";
 
 const CAMPOS_VALORES = [
-  { chave: "valorHora", rotulo: "Valor da hora", dica: "Base da hora extra (o % é somado em cima)" },
   { chave: "valorDiaria", rotulo: "Diária", dica: "Quando o dia é pago como diária" },
   { chave: "valorAlmoco", rotulo: "Almoço", dica: "Por dia trabalhado" },
 ];
@@ -85,7 +85,12 @@ export function PagamentoPonto({ editarId, aoAbrirEditor, aoFecharEditor }) {
                     <p className="font-bold text-gray-900">{u.nome}</p>
                     <p className="text-xs text-gray-500">
                       {u.horarioEntrada && u.horarioSaida ? `${u.horarioEntrada}–${u.horarioSaida}` : formatarMinutos(u.jornadaDiariaMinutos)} · almoço{" "}
-                      {formatarMinutos(u.almocoMinutos)} · {(u.diasTrabalho || []).map((d) => DIAS_SEMANA[d]).join(", ")}
+                      {formatarMinutos(u.almocoMinutos)} · {(u.diasTrabalho || []).map((d) => DIAS_SEMANA[d]).join(", ")} ·{" "}
+                      {Number(u.salario) > 0 ? (
+                        <>salário {formatarReais(u.salario)}</>
+                      ) : (
+                        <span className="font-semibold text-amber-700">sem salário</span>
+                      )}
                     </p>
                     {diferencas.length > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-700">{diferencas.join(" · ")}</p>}
                   </div>
@@ -126,7 +131,7 @@ export function PagamentoPonto({ editarId, aoAbrirEditor, aoFecharEditor }) {
 
 function CamposValores({ valores, aoMudar, padrao }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {CAMPOS_VALORES.map((c) => (
         <label key={c.chave} className="block rounded-xl border border-gray-200 bg-white p-3">
           <span className="block text-sm font-semibold text-gray-800">{c.rotulo}</span>
@@ -207,9 +212,10 @@ function PadraoEmpresa({ geral, totalExcecoes, aoSalvar }) {
         <div>
           <p className="mb-2 text-sm font-semibold text-gray-800">💵 Valores</p>
           <CamposValores valores={valores} aoMudar={setValores} />
-          <div className="mt-2">
-            <PreviaHoraExtra valorHora={valores.valorHora} regras={regras} />
-          </div>
+          <p className="mt-2 text-xs text-gray-600">
+            A hora extra é calculada em cima do <b>salário de cada funcionário</b> (salário ÷ horas do mês, ex.: 44h por semana = 220h).
+            Aqui fica só a porcentagem de cada tipo de dia. O salário é cadastrado em cada um (Editar, abaixo).
+          </p>
         </div>
 
         <div>
@@ -265,6 +271,7 @@ function EditorFuncionario({ item, geral, aoFechar, aoSalvar }) {
         u.horarioSaida || minutosParaHora(horaParaMinutos(entrada) + (u.jornadaDiariaMinutos ?? 480) + (u.almocoMinutos ?? 60)),
       almocoMinutos: u.almocoMinutos ?? 60,
       diasTrabalho: u.diasTrabalho || JORNADA_PADRAO.diasTrabalho,
+      salario: u.salario ?? "",
     };
   });
   const [regras, setRegras] = useState(item.excecoes.regras);
@@ -272,9 +279,13 @@ function EditorFuncionario({ item, geral, aoFechar, aoSalvar }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  const valoresEfetivos = Object.fromEntries(
-    CAMPOS_VALORES.map((c) => [c.chave, valores[c.chave] === "" ? geral.valores[c.chave] : Number(valores[c.chave])]),
-  );
+  const minutosJornada = calcularJornada(jornada.horarioEntrada, jornada.horarioSaida, jornada.almocoMinutos);
+  const valoresEfetivos = {
+    ...Object.fromEntries(
+      CAMPOS_VALORES.map((c) => [c.chave, valores[c.chave] === "" ? geral.valores[c.chave] : Number(valores[c.chave])]),
+    ),
+    valorHora: valorDaHora(jornada.salario, minutosJornada, jornada.diasTrabalho.length),
+  };
   const regrasEfetivas = { ...geral.regras, ...regras };
   const personalizado = Object.keys(regras).length + CAMPOS_VALORES.filter((c) => valores[c.chave] !== "").length;
 
@@ -291,6 +302,7 @@ function EditorFuncionario({ item, geral, aoFechar, aoSalvar }) {
         diasTrabalho: jornada.diasTrabalho,
         horarioEntrada: jornada.horarioEntrada,
         horarioSaida: jornada.horarioSaida,
+        salario: jornada.salario,
         regrasPonto: regras,
         valoresPonto: valores,
       });

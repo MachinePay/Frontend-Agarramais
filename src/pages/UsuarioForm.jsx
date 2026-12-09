@@ -81,6 +81,7 @@ export function UsuarioForm() {
               (usuario.almocoMinutos ?? 60),
           ),
         batePonto: Boolean(usuario.batePonto),
+        salario: usuario.salario ?? "",
       });
     } catch (error) {
       setError("Erro ao carregar usuário");
@@ -182,6 +183,7 @@ export function UsuarioForm() {
               diasTrabalho: formData.diasTrabalho,
               horarioEntrada: formData.horarioEntrada,
               horarioSaida: formData.horarioSaida,
+              salario: formData.salario,
             }
           : {}),
       };

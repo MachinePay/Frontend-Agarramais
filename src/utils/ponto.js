@@ -214,6 +214,7 @@ export const JORNADA_PADRAO = {
   diasTrabalho: [1, 2, 3, 4, 5, 6],
   horarioEntrada: "09:00",
   horarioSaida: "18:00",
+  salario: "",
   // Usuário novo já vem batendo ponto (dá para desligar no cadastro)
   batePonto: true,
 };
@@ -236,4 +237,14 @@ export const calcularJornada = (entrada, saida, almocoMinutos) => {
   return total - (Number(almocoMinutos) || 0);
 };
 
-export const mensagemDeErro =(erro, padrao) => erro?.response?.data?.error || erro?.message || padrao;
+// Horas do mês (CLT): horas da semana x 5 (44h = 220h) — mesma conta do backend
+export const horasMensais = (jornadaMinutos, diasPorSemana) =>
+  Math.round((Number(jornadaMinutos) / 60) * Number(diasPorSemana) * 5);
+// Valor da hora = salário / horas do mês
+export const valorDaHora = (salario, jornadaMinutos, diasPorSemana) => {
+  const s = Number(String(salario ?? "").replace(",", "."));
+  const horas = horasMensais(jornadaMinutos, diasPorSemana);
+  return s > 0 && horas > 0 ? s / horas : 0;
+};
+
+export const mensagemDeErro = (erro, padrao) => erro?.response?.data?.error || erro?.message || padrao;

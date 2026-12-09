@@ -174,6 +174,11 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
             <div>
               <p className="text-gray-500">Horas extras</p>
               <p className="font-bold text-gray-900">{formatarReais(t.valorExtras)}</p>
+              {dados.valores?.valorHora > 0 && (
+                <p className="text-xs text-gray-400">
+                  hora {formatarReais(dados.valores.valorHora)} ({formatarReais(dados.valores.salario)} ÷ {dados.valores.horasMes}h)
+                </p>
+              )}
               <p className="text-xs text-gray-500">
                 {Object.entries(t.extrasPorPercentual || {})
                   .sort(([a], [b]) => Number(a) - Number(b))
@@ -197,7 +202,7 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
         </div>
         {!dados.valores?.valorHora && t.extraMinutos > 0 && (
           <p className="mt-2 text-xs font-semibold text-amber-700">
-            Valor da hora não cadastrado: as horas extras aparecem, mas sem valor.{" "}
+            Salário não cadastrado: as horas extras aparecem, mas sem valor em R$.{" "}
             <button type="button" onClick={() => aoEditar(usuario.id)} className="underline">
               Cadastrar
             </button>
