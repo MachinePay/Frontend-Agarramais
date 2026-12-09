@@ -5,7 +5,7 @@ import api from "../services/api";
 import { CARGOS, CARGOS_COM_LOJAS, CARGO_PONTO, ORDEM_CARGOS, nomeCargo } from "../utils/cargos";
 import { MachinePayPermitidos } from "./usuarios/MachinePayPermitidos";
 import { JornadaPonto } from "./usuarios/JornadaPonto";
-import { JORNADA_PADRAO, horaParaMinutos, minutosParaHora } from "../utils/ponto";
+import { JORNADA_PADRAO, calcularJornada, horaParaMinutos, minutosParaHora } from "../utils/ponto";
 
 // Cargo que recebe máquinas Machine Pay liberadas no cadastro.
 const CARGO_COM_MACHINE_PAY = "SUPORTE";
@@ -69,10 +69,17 @@ export function UsuarioForm() {
             nome,
             usrId,
           })) || [],
-        jornada: minutosParaHora(usuario.jornadaDiariaMinutos ?? 480),
         almocoMinutos: usuario.almocoMinutos ?? 60,
         diasTrabalho: usuario.diasTrabalho || JORNADA_PADRAO.diasTrabalho,
-        horarioEntrada: usuario.horarioEntrada || "",
+        horarioEntrada: usuario.horarioEntrada || JORNADA_PADRAO.horarioEntrada,
+        // Cadastro antigo sem saída: entrada + horas por dia + almoço
+        horarioSaida:
+          usuario.horarioSaida ||
+          minutosParaHora(
+            horaParaMinutos(usuario.horarioEntrada || JORNADA_PADRAO.horarioEntrada) +
+              (usuario.jornadaDiariaMinutos ?? 480) +
+              (usuario.almocoMinutos ?? 60),
+          ),
         batePonto: Boolean(usuario.batePonto),
       });
     } catch (error) {
@@ -136,8 +143,13 @@ export function UsuarioForm() {
 
     const ehPonto = formData.role === CARGO_PONTO || formData.batePonto;
     if (ehPonto) {
-      if (!horaParaMinutos(formData.jornada)) {
-        setError("Informe as horas de trabalho por dia");
+      const jornada = calcularJornada(formData.horarioEntrada, formData.horarioSaida, formData.almocoMinutos);
+      if (!formData.horarioEntrada || !formData.horarioSaida) {
+        setError("Informe o horário de entrada e de saída");
+        return;
+      }
+      if (jornada < 60 || jornada > 720) {
+        setError("Entre a entrada e a saída (tirando o almoço) precisa dar entre 1h e 12h");
         return;
       }
       if (!formData.diasTrabalho.length) {
@@ -165,10 +177,11 @@ export function UsuarioForm() {
         batePonto: Boolean(formData.batePonto),
         ...(ehPonto
           ? {
-              jornadaDiariaMinutos: horaParaMinutos(formData.jornada),
+              jornadaDiariaMinutos: calcularJornada(formData.horarioEntrada, formData.horarioSaida, formData.almocoMinutos),
               almocoMinutos: Number(formData.almocoMinutos) || 0,
               diasTrabalho: formData.diasTrabalho,
-              horarioEntrada: formData.horarioEntrada || null,
+              horarioEntrada: formData.horarioEntrada,
+              horarioSaida: formData.horarioSaida,
             }
           : {}),
       };

@@ -179,10 +179,10 @@ export const baixarCsv = (nomeArquivo, linhas) => {
 
 // Cadastro do usuário (perfil Girakids): jornada padrão e conversões
 export const JORNADA_PADRAO = {
-  jornada: "08:00",
   almocoMinutos: 60,
   diasTrabalho: [1, 2, 3, 4, 5, 6],
-  horarioEntrada: "",
+  horarioEntrada: "09:00",
+  horarioSaida: "18:00",
   // Usuário novo já vem batendo ponto (dá para desligar no cadastro)
   batePonto: true,
 };
@@ -191,8 +191,18 @@ export const horaParaMinutos = (hora) => {
   const achou = String(hora || "").match(/^(\d{1,2}):([0-5]\d)$/);
   return achou ? Number(achou[1]) * 60 + Number(achou[2]) : 0;
 };
-// 528 -> "08:48"
-export const minutosParaHora = (minutos) =>
-  `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+// 528 -> "08:48" (passa da meia-noite volta para 00:00)
+export const minutosParaHora = (minutos) => {
+  const m = ((Math.round(minutos) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+// Horas de trabalho por dia: da entrada à saída, menos o almoço (mesma conta
+// do backend). Saída menor que a entrada = vira a noite. 0 se faltar horário.
+export const calcularJornada = (entrada, saida, almocoMinutos) => {
+  if (!/^\d{2}:\d{2}$/.test(entrada || "") || !/^\d{2}:\d{2}$/.test(saida || "")) return 0;
+  const total = (horaParaMinutos(saida) - horaParaMinutos(entrada) + 1440) % 1440;
+  return total - (Number(almocoMinutos) || 0);
+};
 
 export const mensagemDeErro =(erro, padrao) => erro?.response?.data?.error || erro?.message || padrao;

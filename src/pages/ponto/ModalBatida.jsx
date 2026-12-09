@@ -178,7 +178,7 @@ function DetalhesBatida({ batida }) {
           <>
             <dt className="text-gray-500">Mapa</dt>
             <dd>
-              <a href={linkDoMapa(batida.latitude, batida.longitude)} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+              <a href={linkDoMapa(batida.latitude, batida.longitude)} target="_blank" rel="noreferrer" className="font-semibold text-amber-600 hover:underline">
                 Ver onde bateu ↗
               </a>
               {batida.precisaoMetros ? <span className="text-gray-400"> (precisão {batida.precisaoMetros} m)</span> : null}

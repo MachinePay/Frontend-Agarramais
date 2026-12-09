@@ -85,7 +85,7 @@ export function LocaisPonto() {
               {!local.ativo && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">Desativada</span>}
             </div>
             <p className="mt-1 text-sm text-gray-600">Raio de {formatarDistancia(local.raioMetros)}</p>
-            <a href={linkDoMapa(local.latitude, local.longitude)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">
+            <a href={linkDoMapa(local.latitude, local.longitude)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-amber-600 hover:underline">
               Ver no mapa ↗
             </a>
             <div className="mt-4 flex gap-2">

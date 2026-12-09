@@ -18,7 +18,7 @@ export function SeletorMes({ mes, aoMudar }) {
         ›
       </button>
       {mes !== atual && (
-        <button type="button" onClick={() => aoMudar(atual)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-primary hover:bg-gray-100">
+        <button type="button" onClick={() => aoMudar(atual)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-amber-600 hover:bg-gray-100">
           Hoje
         </button>
       )}

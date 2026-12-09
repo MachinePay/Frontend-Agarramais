@@ -108,9 +108,11 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
           </button>
           <h2 className="text-3xl font-black text-gray-900">{usuario.nome}</h2>
           <p className="mt-1 text-sm text-gray-600">
-            {formatarMinutos(usuario.jornadaDiariaMinutos)} por dia · almoço {formatarMinutos(usuario.almocoMinutos)} · {resumoDias(usuario.diasTrabalho || [])}
-            {usuario.horarioEntrada ? ` · entrada ${usuario.horarioEntrada}` : ""}
-            <Link to={`/usuarios/${usuario.id}/editar`} className="ml-2 font-semibold text-primary hover:underline">
+            {usuario.horarioEntrada && usuario.horarioSaida
+              ? `${usuario.horarioEntrada} às ${usuario.horarioSaida} (${formatarMinutos(usuario.jornadaDiariaMinutos)})`
+              : `${formatarMinutos(usuario.jornadaDiariaMinutos)} por dia${usuario.horarioEntrada ? ` · entrada ${usuario.horarioEntrada}` : ""}`}
+            {" "}· almoço {formatarMinutos(usuario.almocoMinutos)} · {resumoDias(usuario.diasTrabalho || [])}
+            <Link to={`/usuarios/${usuario.id}/editar`} className="ml-2 font-semibold text-amber-600 hover:underline">
               editar jornada
             </Link>
           </p>
@@ -210,7 +212,7 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
                   </p>
                 </div>
                 {b.latitude !== null && (
-                  <a href={linkDoMapa(b.latitude, b.longitude)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">
+                  <a href={linkDoMapa(b.latitude, b.longitude)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-amber-600 hover:underline">
                     Ver no mapa ↗
                   </a>
                 )}
