@@ -1093,7 +1093,7 @@ export function Dashboard() {
 
       // Carregar alertas de estoque de lojas (para todos os usuários)
       if (lojasRes.data && lojasRes.data.length > 0) {
-        carregarAlertasEstoqueLoja(lojasRes.data);
+        carregarAlertasEstoqueLoja();
       }
     } catch (error) {
       console.error("Erro ao carregar dados:", error);
@@ -1171,44 +1171,13 @@ export function Dashboard() {
       });
   }, []);
 
-  const carregarAlertasEstoqueLoja = async (lojasData) => {
+  // Alertas de estoque baixo de todas as lojas numa requisição só. Antes era
+  // uma por loja e a lista sempre ficava vazia (o backend devolvia
+  // { total, alertas } e aqui se esperava a lista).
+  const carregarAlertasEstoqueLoja = async () => {
     try {
-      // Buscar alertas de todas as lojas (lojas de teste ficam de fora)
-      const alertasPromises = lojasData
-        .filter((loja) => !loja.teste)
-        .map((loja) =>
-        api
-          .get(`/estoque-lojas/${loja.id}/alertas`)
-          .then((res) => ({
-            lojaId: loja.id,
-            lojaNome: loja.nome,
-            alertas: res.data || [],
-          }))
-          .catch((err) => {
-            console.error(
-              `Erro ao carregar alertas da loja ${loja.nome}:`,
-              err.message,
-            );
-            return { lojaId: loja.id, lojaNome: loja.nome, alertas: [] };
-          }),
-      );
-
-      const alertasTodasLojas = await Promise.all(alertasPromises);
-
-      // Agrupar todos os alertas
-      const todosAlertas = alertasTodasLojas.flatMap((lojaAlertas) => {
-        // Garantir que alertas seja um array
-        const alertasArray = Array.isArray(lojaAlertas.alertas)
-          ? lojaAlertas.alertas
-          : [];
-
-        return alertasArray.map((alerta) => ({
-          ...alerta,
-          lojaNome: lojaAlertas.lojaNome,
-        }));
-      });
-
-      setAlertasEstoqueLoja(todosAlertas);
+      const { data } = await api.get("/estoque-lojas/alertas");
+      setAlertasEstoqueLoja(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Erro ao carregar alertas de estoque de lojas:", error);
       setAlertasEstoqueLoja([]);
