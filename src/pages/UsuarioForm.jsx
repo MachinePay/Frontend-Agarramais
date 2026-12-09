@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import api from "../services/api";
-import { CARGOS, CARGOS_COM_LOJAS, ORDEM_CARGOS, nomeCargo } from "../utils/cargos";
+import { CARGOS, CARGOS_COM_LOJAS, CARGO_PONTO, ORDEM_CARGOS, nomeCargo } from "../utils/cargos";
 import { MachinePayPermitidos } from "./usuarios/MachinePayPermitidos";
+import { JornadaPonto } from "./usuarios/JornadaPonto";
+import { JORNADA_PADRAO, horaParaMinutos, minutosParaHora } from "../utils/ponto";
 
 // Cargo que recebe máquinas Machine Pay liberadas no cadastro.
 const CARGO_COM_MACHINE_PAY = "SUPORTE";
@@ -22,6 +24,7 @@ export function UsuarioForm() {
     role: "OPERADOR",
     lojasPermitidas: [],
     machinePayPermitidos: [],
+    ...JORNADA_PADRAO,
   });
 
   const [lojas, setLojas] = useState([]);
@@ -66,6 +69,11 @@ export function UsuarioForm() {
             nome,
             usrId,
           })) || [],
+        jornada: minutosParaHora(usuario.jornadaDiariaMinutos ?? 480),
+        almocoMinutos: usuario.almocoMinutos ?? 60,
+        diasTrabalho: usuario.diasTrabalho || JORNADA_PADRAO.diasTrabalho,
+        horarioEntrada: usuario.horarioEntrada || "",
+        batePonto: Boolean(usuario.batePonto),
       });
     } catch (error) {
       setError("Erro ao carregar usuário");
@@ -126,6 +134,18 @@ export function UsuarioForm() {
       return;
     }
 
+    const ehPonto = formData.role === CARGO_PONTO || formData.batePonto;
+    if (ehPonto) {
+      if (!horaParaMinutos(formData.jornada)) {
+        setError("Informe as horas de trabalho por dia");
+        return;
+      }
+      if (!formData.diasTrabalho.length) {
+        setError("Marque pelo menos um dia de trabalho");
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -142,6 +162,15 @@ export function UsuarioForm() {
           formData.role === CARGO_COM_MACHINE_PAY
             ? formData.machinePayPermitidos
             : [],
+        batePonto: Boolean(formData.batePonto),
+        ...(ehPonto
+          ? {
+              jornadaDiariaMinutos: horaParaMinutos(formData.jornada),
+              almocoMinutos: Number(formData.almocoMinutos) || 0,
+              diasTrabalho: formData.diasTrabalho,
+              horarioEntrada: formData.horarioEntrada || null,
+            }
+          : {}),
       };
 
       // Só incluir senha se foi preenchida
@@ -354,6 +383,31 @@ export function UsuarioForm() {
                   </p>
                 )}
               </div>
+            )}
+
+            {/* Ponto: qualquer perfil pode bater (Girakids sempre bate) */}
+            {formData.role !== CARGO_PONTO && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-300 p-4 hover:bg-gray-50">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.batePonto)}
+                  onChange={(e) => setFormData((atual) => ({ ...atual, batePonto: e.target.checked }))}
+                  className="mt-1 h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary"
+                />
+                <span>
+                  <span className="block font-semibold text-gray-900">⏱️ Bate ponto</span>
+                  <span className="block text-sm text-gray-500">
+                    Ganha o botão “Bater ponto” no menu e aparece no controle de ponto. Faltas só contam a partir do dia em que
+                    for ligado.
+                  </span>
+                </span>
+              </label>
+            )}
+            {(formData.role === CARGO_PONTO || formData.batePonto) && (
+              <JornadaPonto
+                valor={formData}
+                aoMudar={(mudancas) => setFormData((atual) => ({ ...atual, ...mudancas }))}
+              />
             )}
 
             {/* Máquinas Machine Pay liberadas (suporte) */}

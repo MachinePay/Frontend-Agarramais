@@ -1,7 +1,9 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 
-export function PrivateRoute({ children, adminOnly = false, roles = [] }) {
+// `paginaDePonto`: a tela de bater ponto (aberta para o perfil Girakids e
+// para quem tem "Bate ponto" no cadastro)
+export function PrivateRoute({ children, adminOnly = false, roles = [], paginaDePonto = false }) {
   const { signed, loading, isAdmin, hasRole, usuario } = useAuth();
 
   if (loading) {
@@ -14,6 +16,14 @@ export function PrivateRoute({ children, adminOnly = false, roles = [] }) {
 
   if (!signed) {
     return <Navigate to="/login" />;
+  }
+
+  // Perfil Girakids só tem a tela de bater ponto
+  if (paginaDePonto) {
+    return usuario?.role === "GIRAKIDS" || usuario?.batePonto ? children : <Navigate to="/" />;
+  }
+  if (usuario?.role === "GIRAKIDS") {
+    return <Navigate to="/bater-ponto" />;
   }
 
   if (adminOnly && !isAdmin()) {

@@ -180,6 +180,11 @@ export function Usuarios() {
                       >
                         {CARGOS[usuario.role]?.curto || usuario.role}
                       </span>
+                      {usuario.batePonto && usuario.role !== "GIRAKIDS" && (
+                        <span className="ml-1 rounded-full bg-pink-100 px-2 py-1 text-xs font-semibold text-pink-800" title="Bate ponto">
+                          ⏱️ Ponto
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-600">
                       {usuario.telefone || "-"}

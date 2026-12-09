@@ -55,6 +55,9 @@ export function Navbar() {
     }`;
 
   const links = [];
+  if (usuario?.batePonto) {
+    links.push({ to: "/bater-ponto", label: "⏱️ Bater ponto" });
+  }
   if (usuario?.role !== "COMERCIAL") {
     links.push({ to: "/", label: "📊 Dashboard" });
     links.push({ to: "/movimentacoes", label: "📦 Movimentações" });
@@ -91,6 +94,7 @@ export function Navbar() {
       links.push({ to: "/graficos", label: "📈 Gráficos" });
       links.push({ to: "/relatorios", label: "📄 Relatórios" });
       links.push({ to: "/usuarios", label: "👥 Usuários" });
+      links.push({ to: "/controle-ponto", label: "⏱️ Ponto" });
     }
     if (usuario?.role === "SUPORTE") {
       links.push({ to: "/machine-pay-suporte", label: "💳 Machine Pay" });

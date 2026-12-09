@@ -1,0 +1,198 @@
+// Textos e formatação do ponto. As regras e contas ficam no backend
+// (backend-agarramais/src/utils/ponto.js).
+import { useEffect, useState } from "react";
+
+export const TIPOS_BATIDA = {
+  ENTRADA: { rotulo: "Entrada", curto: "Entrada", acao: "Começar o dia", icone: "🟢", cor: "bg-emerald-500" },
+  SAIDA_ALMOCO: { rotulo: "Saída p/ almoço", curto: "Almoço", acao: "Sair para o almoço", icone: "🍽️", cor: "bg-amber-500" },
+  VOLTA_ALMOCO: { rotulo: "Volta do almoço", curto: "Volta", acao: "Voltar do almoço", icone: "↩️", cor: "bg-sky-500" },
+  SAIDA: { rotulo: "Saída", curto: "Saída", acao: "Encerrar o dia", icone: "🔴", cor: "bg-rose-500" },
+};
+export const ORDEM_TIPOS = ["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"];
+
+// Situação de agora (painel do admin)
+export const STATUS_AGORA = {
+  TRABALHANDO: { rotulo: "Trabalhando", icone: "🟢", fundo: "bg-emerald-50 border-emerald-300", texto: "text-emerald-700", ponto: "bg-emerald-500" },
+  ALMOCO: { rotulo: "Almoçando", icone: "🍽️", fundo: "bg-amber-50 border-amber-300", texto: "text-amber-700", ponto: "bg-amber-500" },
+  ATRASADO: { rotulo: "Atrasado", icone: "⏰", fundo: "bg-rose-50 border-rose-300", texto: "text-rose-700", ponto: "bg-rose-500" },
+  PENDENTE: { rotulo: "Esqueceu a saída", icone: "⚠️", fundo: "bg-orange-50 border-orange-300", texto: "text-orange-700", ponto: "bg-orange-500" },
+  AGUARDANDO: { rotulo: "Ainda não chegou", icone: "⏳", fundo: "bg-slate-50 border-slate-200", texto: "text-slate-600", ponto: "bg-slate-400" },
+  ENCERROU: { rotulo: "Encerrou o dia", icone: "✅", fundo: "bg-gray-50 border-gray-200", texto: "text-gray-600", ponto: "bg-gray-400" },
+  FOLGA: { rotulo: "Folga", icone: "😴", fundo: "bg-indigo-50 border-indigo-200", texto: "text-indigo-600", ponto: "bg-indigo-300" },
+};
+export const ORDEM_STATUS = ["ATRASADO", "PENDENTE", "ALMOCO", "TRABALHANDO", "AGUARDANDO", "ENCERROU", "FOLGA"];
+
+// Situação de cada dia (espelho do mês)
+export const SITUACAO_DIA = {
+  COMPLETO: { rotulo: "OK", classe: "bg-emerald-100 text-emerald-800" },
+  EM_ANDAMENTO: { rotulo: "Agora", classe: "bg-sky-100 text-sky-800" },
+  INCOMPLETO: { rotulo: "Falta batida", classe: "bg-orange-100 text-orange-800" },
+  FALTA: { rotulo: "Falta", classe: "bg-rose-100 text-rose-800" },
+  AGUARDANDO: { rotulo: "Hoje", classe: "bg-slate-100 text-slate-600" },
+  FOLGA: { rotulo: "Folga", classe: "bg-indigo-50 text-indigo-500" },
+  FUTURO: { rotulo: "", classe: "" },
+  SEM_CADASTRO: { rotulo: "—", classe: "text-gray-400" },
+};
+
+export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// 95 -> "1h35"
+export const formatarMinutos = (minutos, { sinal = false } = {}) => {
+  const valor = Math.round(Number(minutos) || 0);
+  const absoluto = Math.abs(valor);
+  const textoFmt = `${Math.floor(absoluto / 60)}h${String(absoluto % 60).padStart(2, "0")}`;
+  if (valor < 0) return `-${textoFmt}`;
+  return sinal && valor > 0 ? `+${textoFmt}` : textoFmt;
+};
+
+// Segundos -> "00:23:41"
+export const formatarCronometro = (segundos) => {
+  const s = Math.max(0, Math.floor(segundos));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return [h, m, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+};
+
+export const formatarHora = (data, { segundos = false } = {}) =>
+  data
+    ? new Date(data).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        ...(segundos ? { second: "2-digit" } : {}),
+        timeZone: "America/Sao_Paulo",
+      })
+    : "--:--";
+
+export const formatarDataHora = (data) =>
+  data
+    ? new Date(data).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "America/Sao_Paulo",
+      })
+    : "-";
+
+// "2026-12-09" -> "09/12"
+export const formatarDia = (dia) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "-");
+
+export const formatarDistancia = (metros) => {
+  if (metros === null || metros === undefined) return "-";
+  return metros >= 1000 ? `${(metros / 1000).toFixed(1).replace(".", ",")} km` : `${metros} m`;
+};
+
+export const nomeDoMes = (mes) => {
+  const [ano, m] = mes.split("-").map(Number);
+  const nome = new Date(Date.UTC(ano, m - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
+  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${ano}`;
+};
+
+export const mesAtual = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 7);
+
+export const somarMeses = (mes, quantidade) => {
+  const [ano, m] = mes.split("-").map(Number);
+  const data = new Date(Date.UTC(ano, m - 1 + quantidade, 1));
+  return data.toISOString().slice(0, 7);
+};
+
+export const linkDoMapa = (latitude, longitude) => `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+// "HH:MM" da batida em Brasília (para os campos de hora)
+export const horaDaBatida = (data) => formatarHora(data);
+
+// Resposta da API com a hora em que chegou (para acertar o relógio)
+export const comHoraDeChegada = (data) => ({ ...data, recebidoEm: Date.now() });
+
+// Relógio que anda a cada segundo, acertado pela hora do servidor: `dados`
+// é a resposta da API passada por comHoraDeChegada (o relógio do celular
+// pode estar errado)
+export function useRelogio(dados) {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const diferenca = dados?.agora && dados?.recebidoEm ? new Date(dados.agora).getTime() - dados.recebidoEm : 0;
+  return agora + diferenca;
+}
+
+// Permissão de localização: "granted", "prompt", "denied" ou "unknown"
+// (alguns navegadores, como o Safari antigo, não informam)
+export const consultarPermissaoLocalizacao = async () => {
+  try {
+    if (!navigator.permissions?.query) return "unknown";
+    const resultado = await navigator.permissions.query({ name: "geolocation" });
+    return resultado.state;
+  } catch {
+    return "unknown";
+  }
+};
+
+// Localização atual (GPS). Rejeita com mensagem amigável e o código do erro.
+export const pegarLocalizacao = () =>
+  new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(Object.assign(new Error("Este aparelho não informa a localização. Use o celular com GPS."), { codigo: 0 }));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (posicao) =>
+        resolve({
+          latitude: posicao.coords.latitude,
+          longitude: posicao.coords.longitude,
+          precisao: Math.round(posicao.coords.accuracy),
+        }),
+      (erro) => {
+        const mensagens = {
+          1: "A localização está bloqueada. Libere a localização para este site e tente de novo.",
+          2: "Não foi possível achar sua localização. Ligue o GPS do celular e tente de novo.",
+          3: "A localização demorou para responder. Tente de novo.",
+        };
+        reject(Object.assign(new Error(mensagens[erro.code] || "Não foi possível ler sua localização."), { codigo: erro.code }));
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  });
+
+// Planilha (abre no Excel com acentos)
+export const baixarCsv = (nomeArquivo, linhas) => {
+  const conteudo = linhas
+    .map((linha) =>
+      linha
+        .map((celula) => {
+          const valor = String(celula ?? "");
+          return /[";\n]/.test(valor) ? `"${valor.replace(/"/g, '""')}"` : valor;
+        })
+        .join(";"),
+    )
+    .join("\n");
+  const blob = new Blob([`\uFEFF${conteudo}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nomeArquivo;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+// Cadastro do usuário (perfil Girakids): jornada padrão e conversões
+export const JORNADA_PADRAO = {
+  jornada: "08:00",
+  almocoMinutos: 60,
+  diasTrabalho: [1, 2, 3, 4, 5, 6],
+  horarioEntrada: "",
+  // Usuário novo já vem batendo ponto (dá para desligar no cadastro)
+  batePonto: true,
+};
+// "08:48" -> 528; inválido -> 0
+export const horaParaMinutos = (hora) => {
+  const achou = String(hora || "").match(/^(\d{1,2}):([0-5]\d)$/);
+  return achou ? Number(achou[1]) * 60 + Number(achou[2]) : 0;
+};
+// 528 -> "08:48"
+export const minutosParaHora = (minutos) =>
+  `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+
+export const mensagemDeErro =(erro, padrao) => erro?.response?.data?.error || erro?.message || padrao;

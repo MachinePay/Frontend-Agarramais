@@ -45,7 +45,17 @@ export const CARGOS = {
     descricao: "Acesso apenas às páginas comerciais (transportadoras, pedidos)",
     cor: "bg-emerald-100 text-emerald-800",
   },
+  GIRAKIDS: {
+    label: "Girakids (só ponto)",
+    curto: "Girakids",
+    descricao:
+      "Só bate o ponto pelo celular. Não vê mais nada do sistema. Horas, almoço e dias de trabalho ficam neste cadastro.",
+    cor: "bg-pink-100 text-pink-800",
+  },
 };
+
+// Perfil que só bate ponto
+export const CARGO_PONTO = "GIRAKIDS";
 
 export const ORDEM_CARGOS = [
   "OPERADOR",
@@ -55,6 +65,7 @@ export const ORDEM_CARGOS = [
   "ADMIN",
   "MACHINEPAY",
   "COMERCIAL",
+  "GIRAKIDS",
 ];
 
 // Cargos que trabalham com lojas autorizadas. Admin e operador chefe veem

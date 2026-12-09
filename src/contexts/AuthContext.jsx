@@ -29,6 +29,29 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
+  // Atualiza o cadastro salvo (ex.: o admin ligou o ponto depois do login)
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
+    api
+      .get("/auth/perfil")
+      .then(({ data }) => {
+        if (!data?.id) return;
+        const atualizado = {
+          id: data.id,
+          nome: data.nome,
+          email: data.email,
+          role: normalizarCargo(data.role),
+          telefone: data.telefone,
+          batePonto: Boolean(data.batePonto),
+        };
+        localStorage.setItem("usuario", JSON.stringify(atualizado));
+        setUsuario(atualizado);
+      })
+      .catch(() => {
+        // Silencioso: o 401 já é tratado no interceptor da API.
+      });
+  }, []);
+
   const atualizarAlertasManutencaoCount = useCallback(async () => {
     if (!ehGestao(usuario?.role)) return;
     try {

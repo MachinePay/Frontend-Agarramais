@@ -137,6 +137,13 @@ const SuporteTecnicoDevolucoesPendentes = lazy(() =>
   import("./pages/suporteTecnico/SuporteTecnicoDevolucoesPendentes").then((m) => ({ default: m.SuporteTecnicoDevolucoesPendentes })),
 );
 
+const BaterPonto = lazy(() =>
+  import("./pages/BaterPonto").then((m) => ({ default: m.BaterPonto })),
+);
+const ControlePonto = lazy(() =>
+  import("./pages/ControlePonto").then((m) => ({ default: m.ControlePonto })),
+);
+
 function App() {
   return (
     <AuthProvider>
@@ -498,6 +505,23 @@ function App() {
             element={
               <PrivateRoute adminOnly>
                 <SuporteTecnicoDevolucoesPendentes />
+              </PrivateRoute>
+            }
+          />
+          {/* Ponto: funcionário Girakids bate; admin acompanha */}
+          <Route
+            path="/bater-ponto"
+            element={
+              <PrivateRoute paginaDePonto>
+                <BaterPonto />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/controle-ponto"
+            element={
+              <PrivateRoute adminOnly>
+                <ControlePonto />
               </PrivateRoute>
             }
           />
