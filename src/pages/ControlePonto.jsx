@@ -6,15 +6,19 @@ import { PainelAgora } from "./ponto/PainelAgora";
 import { ResumoMes } from "./ponto/ResumoMes";
 import { FuncionarioMes } from "./ponto/FuncionarioMes";
 import { LocaisPonto } from "./ponto/LocaisPonto";
+import { PagamentoPonto } from "./ponto/PagamentoPonto";
+import { FeriadosPonto } from "./ponto/FeriadosPonto";
 
 const ABAS = [
   { chave: "agora", rotulo: "🟢 Agora" },
   { chave: "mes", rotulo: "📅 Mês" },
+  { chave: "pagamento", rotulo: "💸 Pagamento" },
+  { chave: "feriados", rotulo: "🎉 Feriados" },
   { chave: "locais", rotulo: "📍 Lojas" },
 ];
 
-// Gestão do ponto dos funcionários Girakids. O estado fica na URL
-// (?aba=&func=&mes=) para o voltar do navegador funcionar.
+// Gestão do ponto. O estado fica na URL (?aba=&func=&mes=&editar=) para o
+// voltar do navegador funcionar.
 export function ControlePonto() {
   const [params, setParams] = useSearchParams();
   const aba = ABAS.some((a) => a.chave === params.get("aba")) ? params.get("aba") : "agora";
@@ -45,6 +49,7 @@ export function ControlePonto() {
             mes={mes}
             aoMudarMes={(novoMes) => ir({ mes: novoMes })}
             aoVoltar={() => ir({ func: null })}
+            aoEditar={(id) => ir({ func: null, aba: "pagamento", editar: id })}
           />
         ) : (
           <>
@@ -53,7 +58,7 @@ export function ControlePonto() {
                 <button
                   key={a.chave}
                   type="button"
-                  onClick={() => ir({ aba: a.chave })}
+                  onClick={() => ir({ aba: a.chave, editar: null })}
                   className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${
                     aba === a.chave ? "bg-gray-900 text-white shadow" : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
                   }`}
@@ -65,6 +70,14 @@ export function ControlePonto() {
 
             {aba === "agora" && <PainelAgora aoAbrir={(id) => abrirFuncionario(id, mesAtual())} aoIrParaLocais={() => ir({ aba: "locais" })} />}
             {aba === "mes" && <ResumoMes key={mes} mes={mes} aoMudarMes={(novoMes) => ir({ mes: novoMes })} aoAbrir={(id) => abrirFuncionario(id)} />}
+            {aba === "pagamento" && (
+              <PagamentoPonto
+                editarId={params.get("editar")}
+                aoAbrirEditor={(id) => ir({ editar: id })}
+                aoFecharEditor={() => ir({ editar: null })}
+              />
+            )}
+            {aba === "feriados" && <FeriadosPonto />}
             {aba === "locais" && <LocaisPonto />}
           </>
         )}

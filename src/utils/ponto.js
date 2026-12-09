@@ -30,6 +30,7 @@ export const SITUACAO_DIA = {
   FALTA: { rotulo: "Falta", classe: "bg-rose-100 text-rose-800" },
   AGUARDANDO: { rotulo: "Hoje", classe: "bg-slate-100 text-slate-600" },
   FOLGA: { rotulo: "Folga", classe: "bg-indigo-50 text-indigo-500" },
+  FERIADO: { rotulo: "Feriado", classe: "bg-purple-100 text-purple-700" },
   FUTURO: { rotulo: "", classe: "" },
   SEM_CADASTRO: { rotulo: "—", classe: "text-gray-400" },
 };
@@ -176,6 +177,36 @@ export const baixarCsv = (nomeArquivo, linhas) => {
   link.click();
   URL.revokeObjectURL(url);
 };
+
+// Como pagar cada tipo de dia (mesmo padrão do backend, REGRAS_PADRAO)
+export const REGRAS_PADRAO = {
+  normal: { tipo: "HORA_EXTRA", percentual: 50 },
+  sabado: { tipo: "SALARIO" },
+  domingo: { tipo: "SALARIO" },
+  feriado: { tipo: "HORA_EXTRA", percentual: 100 },
+  folga: { tipo: "HORA_EXTRA", percentual: 100 },
+};
+export const CATEGORIAS_PAGAMENTO = [
+  { chave: "normal", icone: "📅", rotulo: "Dia normal", dica: "Horas a mais além da jornada", semDiaria: true },
+  { chave: "sabado", icone: "🗓️", rotulo: "Sábado", dica: "Quando trabalha no sábado" },
+  { chave: "domingo", icone: "☀️", rotulo: "Domingo", dica: "Quando trabalha no domingo" },
+  { chave: "feriado", icone: "🎉", rotulo: "Feriado", dica: "Nacionais + os cadastrados em Ponto › Feriados" },
+  { chave: "folga", icone: "😴", rotulo: "Folga", dica: "Dia fora da escala (dias não marcados acima)" },
+];
+// Junta o que veio do cadastro com o padrão
+export const regrasCompletas = (regras) =>
+  Object.fromEntries(Object.entries(REGRAS_PADRAO).map(([chave, padrao]) => [chave, { ...padrao, ...(regras?.[chave] || {}) }]));
+
+export const formatarReais = (valor) =>
+  Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// "Hora extra 50%", "Diária R$ 100,00" ou "Já no salário"
+export const descreverRegra = (regra, valores) =>
+  regra?.tipo === "HORA_EXTRA"
+    ? `Hora extra ${regra.percentual}%`
+    : regra?.tipo === "DIARIA"
+      ? `Diária ${formatarReais(regra.valor || valores?.valorDiaria)}`
+      : "Já no salário";
 
 // Cadastro do usuário (perfil Girakids): jornada padrão e conversões
 export const JORNADA_PADRAO = {

@@ -39,7 +39,9 @@ export function JornadaPonto({ valor, aoMudar }) {
   return (
     <div>
       <h2 className="mb-1 text-lg font-semibold text-gray-900">⏱️ Jornada (ponto)</h2>
-      <p className="mb-4 text-sm text-gray-500">Com isso o sistema calcula horas, saldo, faltas e atrasos.</p>
+      <p className="mb-4 text-sm text-gray-500">
+        Com isso o sistema calcula horas, saldo, faltas e atrasos. Hora extra, diária e almoço ficam em Ponto › Pagamento.
+      </p>
 
       <div className="space-y-6 rounded-xl border border-gray-200 bg-gray-50/60 p-4 sm:p-5">
         {/* Dias */}
@@ -166,7 +168,9 @@ export function JornadaPonto({ valor, aoMudar }) {
             </p>
           )}
         </div>
+
       </div>
     </div>
   );
 }
+

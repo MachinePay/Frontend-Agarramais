@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
-import { baixarCsv, formatarMinutos, mensagemDeErro, nomeDoMes } from "../../utils/ponto";
+import { baixarCsv, formatarMinutos, formatarReais, mensagemDeErro, nomeDoMes } from "../../utils/ponto";
 import { SeletorMes } from "./SeletorMes";
 
 // Aba "Mês": uma linha por funcionário com o que importa para fechar a folha
@@ -22,7 +22,7 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
 
   const exportar = () => {
     baixarCsv(`ponto-${mes}.csv`, [
-      ["Funcionário", "Dias trabalhados", "Horas trabalhadas", "Previsto no mês", "Extra", "Débito", "Saldo", "Faltas", "Atrasos", "Pendências", "Longe da loja", "Ajustes"],
+      ["Funcionário", "Dias trabalhados", "Horas trabalhadas", "Previsto no mês", "Extra", "Débito", "Saldo", "Faltas", "Atrasos", "Pendências", "Longe da loja", "Ajustes", "Extras (R$)", "Diárias (R$)", "Almoço (R$)", "Total a pagar (R$)"],
       ...dados.funcionarios.map(({ usuario, totais: t }) => [
         usuario.nome,
         t.diasTrabalhados,
@@ -36,6 +36,10 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
         t.pendencias,
         t.foraDoLocal,
         t.ajustes,
+        t.valorExtras.toFixed(2).replace(".", ","),
+        t.valorDiarias.toFixed(2).replace(".", ","),
+        t.valorAlmocos.toFixed(2).replace(".", ","),
+        t.valorTotal.toFixed(2).replace(".", ","),
       ]),
     ]);
   };
@@ -66,13 +70,14 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
                 <th className="px-4 py-3 text-center">Atrasos</th>
                 <th className="px-4 py-3 text-center">Falta batida</th>
                 <th className="px-4 py-3 text-center">Longe da loja</th>
+                <th className="px-4 py-3 text-right">A pagar</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {dados.funcionarios.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-10 text-center text-gray-500">
                     Ninguém bate ponto ainda. Ligue “Bate ponto” no cadastro do usuário.
                   </td>
                 </tr>
@@ -101,6 +106,18 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
                     <Contador valor={t.atrasos} extra={t.atrasoMinutos ? formatarMinutos(t.atrasoMinutos) : null} />
                     <Contador valor={t.pendencias} cor="bg-orange-100 text-orange-700" />
                     <Contador valor={t.foraDoLocal} />
+                    <td className="px-4 py-3 text-right">
+                      <p className="font-black text-gray-900">{formatarReais(t.valorTotal)}</p>
+                      <p className="text-[11px] text-gray-500">
+                        {[
+                          t.valorExtras ? `extra ${formatarReais(t.valorExtras)}` : null,
+                          t.diarias ? `${t.diarias} diária(s)` : null,
+                          t.valorAlmocos ? `almoço ${formatarReais(t.valorAlmocos)}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </td>
                     <td className="px-4 py-3 text-right text-xs font-semibold text-gray-400">abrir →</td>
                   </tr>
                 );

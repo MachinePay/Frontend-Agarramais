@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import api from "../../services/api";
 import {
   DIAS_SEMANA,
@@ -15,9 +14,14 @@ import {
   linkDoMapa,
   mensagemDeErro,
   nomeDoMes,
+  formatarReais,
 } from "../../utils/ponto";
 import { SeletorMes } from "./SeletorMes";
 import { ModalBatida } from "./ModalBatida";
+
+const textoPagamento = (d) =>
+  d.diaria ? "Diária" : d.extraMinutos ? `Extra ${formatarMinutos(d.extraMinutos)} a ${d.extraPercentual}%` : "";
+const valorDoDia = (d) => (d.diaria ? d.valorDiaria : 0) + (d.valorExtra || 0) + (d.valorAlmoco || 0);
 
 const PROBLEMAS = new Set(["FALTA", "INCOMPLETO"]);
 const temProblema = (d) => PROBLEMAS.has(d.situacao) || d.atrasoMinutos > 0 || d.foraDoLocal > 0 || d.avisos.length > 0;
@@ -32,7 +36,7 @@ const resumoDias = (dias) => {
 
 // Espelho do mês de um funcionário: dia a dia, com tudo clicável para
 // corrigir, e o histórico (longe da loja, ajustes e removidas) embaixo
-export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
+export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState("");
   const [soProblemas, setSoProblemas] = useState(false);
@@ -76,7 +80,7 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
 
   const exportar = () => {
     baixarCsv(`ponto-${usuario.nome.replace(/\s+/g, "-").toLowerCase()}-${mes}.csv`, [
-      ["Dia", "Semana", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Trabalhado", "Saldo", "Situação", "Observações"],
+      ["Dia", "Semana", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Trabalhado", "Saldo", "Pagamento", "Valor (R$)", "Situação", "Observações"],
       ...dias.map((d) => [
         formatarDia(d.dia),
         DIAS_SEMANA[d.diaDaSemana],
@@ -88,6 +92,8 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
         ),
         d.batidas.length ? formatarMinutos(d.trabalhadoMinutos) : "",
         d.saldoMinutos === null ? "" : formatarMinutos(d.saldoMinutos, { sinal: true }),
+        textoPagamento(d),
+        valorDoDia(d) ? valorDoDia(d).toFixed(2).replace(".", ",") : "",
         SITUACAO_DIA[d.situacao]?.rotulo || d.situacao,
         d.avisos.join("; "),
       ]),
@@ -95,6 +101,10 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
       ["Total trabalhado", formatarMinutos(t.trabalhadoMinutos)],
       ["Saldo do mês", formatarMinutos(t.saldoMinutos, { sinal: true })],
       ["Faltas", t.faltas],
+      ["Horas extras (R$)", t.valorExtras.toFixed(2).replace(".", ",")],
+      ["Diárias (R$)", t.valorDiarias.toFixed(2).replace(".", ",")],
+      ["Almoço (R$)", t.valorAlmocos.toFixed(2).replace(".", ",")],
+      ["Total a pagar (R$)", t.valorTotal.toFixed(2).replace(".", ",")],
     ]);
   };
 
@@ -112,9 +122,9 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
               ? `${usuario.horarioEntrada} às ${usuario.horarioSaida} (${formatarMinutos(usuario.jornadaDiariaMinutos)})`
               : `${formatarMinutos(usuario.jornadaDiariaMinutos)} por dia${usuario.horarioEntrada ? ` · entrada ${usuario.horarioEntrada}` : ""}`}
             {" "}· almoço {formatarMinutos(usuario.almocoMinutos)} · {resumoDias(usuario.diasTrabalho || [])}
-            <Link to={`/usuarios/${usuario.id}/editar`} className="ml-2 font-semibold text-amber-600 hover:underline">
-              editar jornada
-            </Link>
+            <button type="button" onClick={() => aoEditar(usuario.id)} className="ml-2 font-semibold text-amber-600 hover:underline">
+              editar jornada e pagamento
+            </button>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -153,6 +163,48 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
         <Total rotulo="Longe da loja" valor={t.foraDoLocal} alerta={t.foraDoLocal > 0} sub={t.foraDoLocal ? "veja os motivos abaixo" : null} />
       </div>
 
+      {/* A pagar no mês */}
+      <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 p-4 shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase text-gray-500">💵 A pagar além do salário</p>
+            <p className="text-3xl font-black text-emerald-700">{formatarReais(t.valorTotal)}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div>
+              <p className="text-gray-500">Horas extras</p>
+              <p className="font-bold text-gray-900">{formatarReais(t.valorExtras)}</p>
+              <p className="text-xs text-gray-500">
+                {Object.entries(t.extrasPorPercentual || {})
+                  .sort(([a], [b]) => Number(a) - Number(b))
+                  .map(([p, m]) => `${formatarMinutos(m)} a ${p}%`)
+                  .join(" · ") || "nenhuma"}
+              </p>
+            </div>
+            <div>
+              <p className="text-gray-500">Diárias</p>
+              <p className="font-bold text-gray-900">{formatarReais(t.valorDiarias)}</p>
+              <p className="text-xs text-gray-500">{t.diarias} dia(s)</p>
+            </div>
+            <div>
+              <p className="text-gray-500">Almoço</p>
+              <p className="font-bold text-gray-900">{formatarReais(t.valorAlmocos)}</p>
+              <p className="text-xs text-gray-500">
+                {t.diasTrabalhados} dia(s) × {formatarReais(dados.valores?.valorAlmoco)}
+              </p>
+            </div>
+          </div>
+        </div>
+        {!dados.valores?.valorHora && t.extraMinutos > 0 && (
+          <p className="mt-2 text-xs font-semibold text-amber-700">
+            Valor da hora não cadastrado: as horas extras aparecem, mas sem valor.{" "}
+            <button type="button" onClick={() => aoEditar(usuario.id)} className="underline">
+              Cadastrar
+            </button>
+          </p>
+        )}
+      </div>
+
       {/* Dia a dia */}
       <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
@@ -174,13 +226,14 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar }) {
                 ))}
                 <th className="px-3 py-2 text-right">Trabalhado</th>
                 <th className="px-3 py-2 text-right">Saldo</th>
+                <th className="px-3 py-2 text-left">Pagamento</th>
                 <th className="px-3 py-2 text-left">Observações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {visiveis.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-10 text-center text-gray-500">
                     {soProblemas ? "Nenhum problema neste mês 🎉" : "Nenhum dia neste mês."}
                   </td>
                 </tr>
@@ -276,6 +329,7 @@ const FUNDO_LINHA = {
   INCOMPLETO: "bg-orange-50/70",
   EM_ANDAMENTO: "bg-sky-50/70",
   FOLGA: "bg-gray-50/60 text-gray-400",
+  FERIADO: "bg-purple-50/60",
   SEM_CADASTRO: "bg-gray-50/60 text-gray-400",
 };
 
@@ -289,6 +343,7 @@ function LinhaDia({ dia: d, aoAbrirBatida, aoLancar }) {
           {formatarDia(d.dia)} <span className="font-normal text-gray-500">{DIAS_SEMANA[d.diaDaSemana]}</span>
         </p>
         {situacao?.rotulo && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${situacao.classe}`}>{situacao.rotulo}</span>}
+        {d.feriadoNome && <p className="mt-0.5 text-[11px] font-semibold text-purple-700">🎉 {d.feriadoNome}</p>}
       </td>
       {ORDEM_TIPOS.map((tipo) => {
         const doTipo = d.batidas.filter((b) => b.tipo === tipo);
@@ -338,6 +393,16 @@ function LinhaDia({ dia: d, aoAbrirBatida, aoLancar }) {
         }`}
       >
         {d.saldoMinutos === null ? "" : d.saldoMinutos === 0 ? (d.situacao === "COMPLETO" ? "0h00" : "") : formatarMinutos(d.saldoMinutos, { sinal: true })}
+      </td>
+      <td className="whitespace-nowrap px-3 py-2.5">
+        {d.diaria ? (
+          <span className="rounded-lg bg-sky-100 px-2 py-1 text-xs font-bold text-sky-800">Diária {formatarReais(d.valorDiaria)}</span>
+        ) : d.extraMinutos ? (
+          <span className="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">
+            Extra {d.extraPercentual}%{d.valorExtra ? ` · ${formatarReais(d.valorExtra)}` : ""}
+          </span>
+        ) : null}
+        {d.valorAlmoco > 0 && <p className="mt-1 text-[11px] text-gray-400">almoço {formatarReais(d.valorAlmoco)}</p>}
       </td>
       <td className="px-3 py-2.5">
         {d.avisos.map((aviso) => (
