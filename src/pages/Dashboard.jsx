@@ -58,6 +58,16 @@ export function Dashboard() {
     valorFichasSoMes: 0,
     loading: true,
   });
+  // Cards do admin que ainda esperam o próprio pedido (mostram "…")
+  const [carregandoCards, setCarregandoCards] = useState({
+    faturamento: true,
+    machinePay: true,
+    fichas: true,
+    gastos: true,
+    alertas: true,
+    bomDesempenho: true,
+    balanco: true,
+  });
   const [manutencoesPendentes, setManutencoesPendentes] = useState([]);
   const [loadingManutencoesPendentes, setLoadingManutencoesPendentes] =
     useState(false);
@@ -679,154 +689,165 @@ export function Dashboard() {
         );
       }
 
-      const resultados = await Promise.all(requisicoes);
-
-      let alertasRes,
-        alertasBomDesempenhoRes,
-        balancoRes,
-        machinePayTotalRes,
-        gastoVariavelMesRes,
-        performanceMaquinasRes,
-        registrosDinheiroRes,
-        lojasRes,
-        maquinasRes;
-
-      let comparativoLucroMensal = null;
-      let gastoVariavelMes = 0;
-      let valorFichasSoMes = 0;
-
-      if (isAdmin) {
-        [
-          alertasRes,
-          alertasBomDesempenhoRes,
-          balancoRes,
-          machinePayTotalRes,
-          gastoVariavelMesRes,
-          performanceMaquinasRes,
-          registrosDinheiroRes,
-          lojasRes,
-          maquinasRes,
-        ] = resultados;
-
-        gastoVariavelMes = (gastoVariavelMesRes?.data || []).reduce(
-          (acc, gasto) => acc + Number(gasto.valor || 0),
-          0,
-        );
-
-        const performanceAtualLista = performanceMaquinasRes?.data?.performance || [];
-        const registrosDinheiroTodos = registrosDinheiroRes?.data || [];
-
-        const machinePayMapaAtual = construirMapaMachinePay(
-          machinePayTotalRes?.data,
-        );
-        const registradoMapaAtual = construirMapaValorRegistrado(
-          registrosDinheiroTodos,
-          periodoComparacaoMensal.inicioMesAtual,
-          periodoComparacaoMensal.fimMesAtual,
-        );
-
-        // Inclui as máquinas que faturaram na Machine Pay (ou têm valor
-        // registrado) mas ainda não têm nenhuma coleta no mês — sem isso
-        // elas somem do Faturamento Mensal, mesmo já tendo faturado de
-        // verdade (mesmo ajuste feito no Ranking de Máquinas).
-        const performanceAtualComExtras = complementarPerformanceComMachinePay(
-          performanceAtualLista,
-          machinePayTotalRes?.data,
-          registradoMapaAtual,
-        );
-
-        // Faturamento reconciliado (Machine Pay > valor registrado no
-        // sistema, quando a Machine Pay já fechou o mês e zerou > fichas ×
-        // valor da ficha), a mesma régua usada no Ranking de Máquinas.
-        const faturamentoMesAtual = somarFaturamentoReconciliado(
-          performanceAtualComExtras,
-          machinePayMapaAtual,
-          registradoMapaAtual,
-        );
-        // O mês anterior é sempre um mês já fechado, então usa a mesma
-        // fórmula do Relatório (dinheiro + cartão/pix registrados, por
-        // máquina e total da loja) em vez de Machine Pay/fichas — a
-        // Machine Pay já zerou esse mês e o fallback por fichas é só
-        // estimativa; o valor registrado é o que foi realmente conferido.
-        // Validado direto contra o Relatório para julho/2026 e agosto/2026
-        // (bateu exato nos dois). Busca o mês INTEIRO (não só até
-        // diaComparacao) para o valor registrado não ser cortado pela
-        // interseção de período (ver comentário acima, na montagem de
-        // periodoComparacaoMensal).
-        const faturamentoMesAnteriorCompleto = somarValorRegistradoConsolidado(
-          registrosDinheiroTodos,
-          periodoComparacaoMensal.inicioMesAnterior,
-          periodoComparacaoMensal.fimMesAnterior,
-        );
-
-        valorFichasSoMes = performanceAtualLista.reduce(
-          (acc, p) => acc + Number(p.metricas?.totalFaturamento || 0),
-          0,
-        );
-
-        // Mesmo cálculo do Ranking de Máquinas: mês cheio (31 dias) vs mês
-        // em andamento (10 dias) não pode ser comparado ponta a ponta. Pega
-        // a média diária real do mês anterior inteiro e projeta pra mesma
-        // quantidade de dias já cobertos no mês atual.
-        const diasNoMesAnterior = periodoComparacaoMensal.diasNoMesAnterior || 0;
-        const mediaDiariaMesAnterior =
-          diasNoMesAnterior > 0
-            ? faturamentoMesAnteriorCompleto / diasNoMesAnterior
-            : 0;
-        const faturamentoMesAnterior =
-          mediaDiariaMesAnterior * (periodoComparacaoMensal.diaComparacao || 0);
-
-        const diferencaFaturamento =
-          faturamentoMesAtual - faturamentoMesAnterior;
-        const percentualVariacao =
-          faturamentoMesAnterior > 0
-            ? (diferencaFaturamento / faturamentoMesAnterior) * 100
-            : null;
-
-        comparativoLucroMensal = {
-          valorMesAtual: faturamentoMesAtual,
-          valorMesAnterior: faturamentoMesAnterior,
-          diferenca: diferencaFaturamento,
-          percentualVariacao,
-          diaComparacao: periodoComparacaoMensal?.diaComparacao,
-          nomeMesAnterior: periodoComparacaoMensal?.nomeMesAnterior,
-        };
-      } else {
-        [lojasRes, maquinasRes] = resultados;
-        alertasRes = { data: { alertas: [] } };
-        alertasBomDesempenhoRes = { data: { alertas: [] } };
-        balancoRes = { data: null };
-      }
-
-      setStats({
-        alertas: alertasRes.data?.alertas || [],
-        balanco: balancoRes.data,
-        comparativoLucroMensal,
-        gastoVariavelMes,
-        valorFichasSoMes,
-        loading: false,
-      });
+      // A tela abre assim que lojas e máquinas chegam; cada card do admin
+      // se completa sozinho quando o seu pedido termina. Antes a tela
+      // esperava todos (inclusive os que consultam Machine Pay/CompactPay
+      // máquina por máquina) para mostrar qualquer coisa.
+      const [lojasRes, maquinasRes] = await Promise.all(requisicoes.slice(-2));
       setLojas(lojasRes.data || []);
       setMaquinas(maquinasRes.data || []);
-      setAlertasBomDesempenho(alertasBomDesempenhoRes.data?.alertas || []);
-      setMachinePayTotal(
-        machinePayTotalRes?.data || {
-          totalBrutoComTaxasMp: 0,
-          totalPix: 0,
-          totalCartao: 0,
-          totalLiquido: 0,
-          maquinaCount: 0,
-        },
-      );
-      setPerformanceMaquinasMes(performanceMaquinasRes?.data?.performance || []);
-      setRegistrosDinheiroMes(
-        Array.isArray(registrosDinheiroRes?.data) ? registrosDinheiroRes.data : [],
-      );
-
-      // Carregar alertas de estoque de lojas (para todos os usuários)
+      setStats((prev) => ({ ...prev, loading: false }));
       if (lojasRes.data && lojasRes.data.length > 0) {
         carregarAlertasEstoqueLoja();
       }
+
+      if (!isAdmin) {
+        setCarregandoCards({});
+        return;
+      }
+
+      const [
+        alertasReq,
+        alertasBomDesempenhoReq,
+        balancoReq,
+        machinePayTotalReq,
+        gastoVariavelMesReq,
+        performanceMaquinasReq,
+        registrosDinheiroReq,
+      ] = requisicoes;
+      const pronto = (chave) =>
+        setCarregandoCards((prev) => ({ ...prev, [chave]: false }));
+
+      alertasReq.then((res) => {
+        setStats((prev) => ({ ...prev, alertas: res.data?.alertas || [] }));
+        pronto("alertas");
+      });
+      alertasBomDesempenhoReq.then((res) => {
+        setAlertasBomDesempenho(res.data?.alertas || []);
+        pronto("bomDesempenho");
+      });
+      balancoReq.then((res) => {
+        setStats((prev) => ({ ...prev, balanco: res.data }));
+        pronto("balanco");
+      });
+      gastoVariavelMesReq.then((res) => {
+        const gastoVariavelMes = (res?.data || []).reduce(
+          (acc, gasto) => acc + Number(gasto.valor || 0),
+          0,
+        );
+        setStats((prev) => ({ ...prev, gastoVariavelMes }));
+        pronto("gastos");
+      });
+      performanceMaquinasReq.then((res) => {
+        const lista = res?.data?.performance || [];
+        const valorFichasSoMes = lista.reduce(
+          (acc, p) => acc + Number(p.metricas?.totalFaturamento || 0),
+          0,
+        );
+        setPerformanceMaquinasMes(lista);
+        setStats((prev) => ({ ...prev, valorFichasSoMes }));
+        pronto("fichas");
+      });
+      machinePayTotalReq.then((res) => {
+        setMachinePayTotal(
+          res?.data || {
+            totalBrutoComTaxasMp: 0,
+            totalPix: 0,
+            totalCartao: 0,
+            totalLiquido: 0,
+            maquinaCount: 0,
+          },
+        );
+        pronto("machinePay");
+      });
+      registrosDinheiroReq.then((res) => {
+        setRegistrosDinheiroMes(Array.isArray(res?.data) ? res.data : []);
+      });
+
+      // Faturamento Mensal precisa de performance + Machine Pay + registros
+      const [performanceMaquinasRes, machinePayTotalRes, registrosDinheiroRes] =
+        await Promise.all([
+          performanceMaquinasReq,
+          machinePayTotalReq,
+          registrosDinheiroReq,
+        ]);
+
+      const performanceAtualLista = performanceMaquinasRes?.data?.performance || [];
+      const registrosDinheiroTodos = registrosDinheiroRes?.data || [];
+
+      const machinePayMapaAtual = construirMapaMachinePay(
+        machinePayTotalRes?.data,
+      );
+      const registradoMapaAtual = construirMapaValorRegistrado(
+        registrosDinheiroTodos,
+        periodoComparacaoMensal.inicioMesAtual,
+        periodoComparacaoMensal.fimMesAtual,
+      );
+
+      // Inclui as máquinas que faturaram na Machine Pay (ou têm valor
+      // registrado) mas ainda não têm nenhuma coleta no mês — sem isso
+      // elas somem do Faturamento Mensal, mesmo já tendo faturado de
+      // verdade (mesmo ajuste feito no Ranking de Máquinas).
+      const performanceAtualComExtras = complementarPerformanceComMachinePay(
+        performanceAtualLista,
+        machinePayTotalRes?.data,
+        registradoMapaAtual,
+      );
+
+      // Faturamento reconciliado (Machine Pay > valor registrado no
+      // sistema, quando a Machine Pay já fechou o mês e zerou > fichas ×
+      // valor da ficha), a mesma régua usada no Ranking de Máquinas.
+      const faturamentoMesAtual = somarFaturamentoReconciliado(
+        performanceAtualComExtras,
+        machinePayMapaAtual,
+        registradoMapaAtual,
+      );
+      // O mês anterior é sempre um mês já fechado, então usa a mesma
+      // fórmula do Relatório (dinheiro + cartão/pix registrados, por
+      // máquina e total da loja) em vez de Machine Pay/fichas — a
+      // Machine Pay já zerou esse mês e o fallback por fichas é só
+      // estimativa; o valor registrado é o que foi realmente conferido.
+      // Validado direto contra o Relatório para julho/2026 e agosto/2026
+      // (bateu exato nos dois). Busca o mês INTEIRO (não só até
+      // diaComparacao) para o valor registrado não ser cortado pela
+      // interseção de período (ver comentário acima, na montagem de
+      // periodoComparacaoMensal).
+      const faturamentoMesAnteriorCompleto = somarValorRegistradoConsolidado(
+        registrosDinheiroTodos,
+        periodoComparacaoMensal.inicioMesAnterior,
+        periodoComparacaoMensal.fimMesAnterior,
+      );
+
+
+      // Mesmo cálculo do Ranking de Máquinas: mês cheio (31 dias) vs mês
+      // em andamento (10 dias) não pode ser comparado ponta a ponta. Pega
+      // a média diária real do mês anterior inteiro e projeta pra mesma
+      // quantidade de dias já cobertos no mês atual.
+      const diasNoMesAnterior = periodoComparacaoMensal.diasNoMesAnterior || 0;
+      const mediaDiariaMesAnterior =
+        diasNoMesAnterior > 0
+          ? faturamentoMesAnteriorCompleto / diasNoMesAnterior
+          : 0;
+      const faturamentoMesAnterior =
+        mediaDiariaMesAnterior * (periodoComparacaoMensal.diaComparacao || 0);
+
+      const diferencaFaturamento =
+        faturamentoMesAtual - faturamentoMesAnterior;
+      const percentualVariacao =
+        faturamentoMesAnterior > 0
+          ? (diferencaFaturamento / faturamentoMesAnterior) * 100
+          : null;
+
+      const comparativoLucroMensal = {
+        valorMesAtual: faturamentoMesAtual,
+        valorMesAnterior: faturamentoMesAnterior,
+        diferenca: diferencaFaturamento,
+        percentualVariacao,
+        diaComparacao: periodoComparacaoMensal?.diaComparacao,
+        nomeMesAnterior: periodoComparacaoMensal?.nomeMesAnterior,
+      };
+      setStats((prev) => ({ ...prev, comparativoLucroMensal }));
+      pronto("faturamento");
     } catch (error) {
       console.error("Erro ao carregar dados:", error);
       setStats({
@@ -849,6 +870,7 @@ export function Dashboard() {
       });
       setPerformanceMaquinasMes([]);
       setRegistrosDinheiroMes([]);
+      setCarregandoCards({});
     }
   }, [usuario]);
 
@@ -1318,14 +1340,19 @@ export function Dashboard() {
                     </svg>
                   </div>
                   <p className="text-3xl font-bold">
-                    R${" "}
-                    {formatarMoeda(
-                      comparativoLucroMensal?.valorMesAtual ??
-                        stats.balanco?.totais?.totalFaturamento ??
-                        0,
-                    )}
+                    {carregandoCards.faturamento
+                      ? "R$ …"
+                      : `R$ ${formatarMoeda(
+                          comparativoLucroMensal?.valorMesAtual ??
+                            stats.balanco?.totais?.totalFaturamento ??
+                            0,
+                        )}`}
                   </p>
-                  {comparativoLucroMensal ? (
+                  {carregandoCards.faturamento ? (
+                    <p className="text-xs opacity-75 mt-1">
+                      Calculando com Machine Pay e CompactPay…
+                    </p>
+                  ) : comparativoLucroMensal ? (
                     <>
                       <span
                         className={`mt-2 inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-bold ${badgeComparativoLucroClass}`}
@@ -1439,7 +1466,7 @@ export function Dashboard() {
                     </ol>
                   ) : (
                     <p className="text-3xl font-bold">
-                      {stats.balanco?.totais?.totalSairam || 0}
+                      {carregandoCards.balanco ? "…" : stats.balanco?.totais?.totalSairam || 0}
                     </p>
                   )}
                   <p className="text-xs opacity-75 mt-2 font-semibold">
@@ -1470,9 +1497,9 @@ export function Dashboard() {
                   </div>
                   <p className="text-3xl font-bold">
                     R${" "}
-                    {machinePayTotal
+                    {machinePayTotal && !carregandoCards.machinePay
                       ? formatarMoeda(machinePayTotal.totalBrutoComTaxasMp)
-                      : "..."}
+                      : "…"}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
                     {machinePayTotal
@@ -1493,7 +1520,7 @@ export function Dashboard() {
                     <span className="text-2xl opacity-90">🎟️</span>
                   </div>
                   <p className="text-3xl font-bold">
-                    R$ {formatarMoeda(stats.valorFichasSoMes)}
+                    R$ {carregandoCards.fichas ? "…" : formatarMoeda(stats.valorFichasSoMes)}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
                     Fichas × valor da ficha no mês, sem Machine Pay/CompactPay/registrado
@@ -1513,7 +1540,7 @@ export function Dashboard() {
                     <span className="text-2xl">🧾</span>
                   </div>
                   <p className="text-3xl font-bold">
-                    R$ {formatarMoeda(stats.gastoVariavelMes)}
+                    R$ {carregandoCards.gastos ? "…" : formatarMoeda(stats.gastoVariavelMes)}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
                     Gasolina, estacionamento e outros no mês
@@ -1552,10 +1579,12 @@ export function Dashboard() {
                     </svg>
                   </div>
                   <p className="text-3xl font-bold">
-                    {stats.alertas.length + alertasEstoqueLoja.length}
+                    {carregandoCards.alertas
+                      ? "…"
+                      : stats.alertas.length + alertasEstoqueLoja.length}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
-                    ⚠️ {stats.alertas.length} máquinas · 🏪{" "}
+                    ⚠️ {carregandoCards.alertas ? "…" : stats.alertas.length} máquinas · 🏪{" "}
                     {alertasEstoqueLoja.length} lojas
                   </p>
                 </div>
@@ -1592,7 +1621,7 @@ export function Dashboard() {
                     </svg>
                   </div>
                   <p className="text-3xl font-bold">
-                    {alertasBomDesempenho.length}
+                    {carregandoCards.bomDesempenho ? "…" : alertasBomDesempenho.length}
                   </p>
                   <p className="text-xs opacity-75 mt-1">
                     ⚠️ Pelúcias fora do esperado
