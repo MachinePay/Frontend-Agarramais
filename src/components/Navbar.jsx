@@ -116,7 +116,7 @@ export const Navbar = memo(function Navbar() {
       label: "Cadastros",
       itens: [
         { to: "/maquinas", icon: "🎮", label: "Máquinas", pode: !comercial && !operacional },
-        { to: "/lojas", icon: "🏪", label: "Lojas", pode: !comercial && !operacional },
+        { to: "/lojas", icon: "🏪", label: "Lojas", pode: !comercial },
         { to: "/usuarios", icon: "👥", label: "Usuários", pode: admin },
         { to: "/controle-ponto", icon: "⏱️", label: "Controle de Ponto", pode: admin },
       ],

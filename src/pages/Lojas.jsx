@@ -1,27 +1,66 @@
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
-import {
-  PageHeader,
-  DataTable,
-  AlertBox,
-  ConfirmDialog,
-  Badge,
-} from "../components/UIComponents";
+import { AlertBox, ConfirmDialog } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import { useAuth } from "../contexts/AuthContext";
+import { ehEquipeOperacional } from "../utils/cargos";
+
+const statusLoja = {
+  ATIVA: {
+    label: "Ativa",
+    dot: "bg-emerald-500",
+    chip: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    card: "border-emerald-200 bg-emerald-50",
+  },
+  ATENCAO: {
+    label: "Precisa de atenção",
+    dot: "bg-amber-500",
+    chip: "bg-amber-100 text-amber-800 border-amber-200",
+    card: "border-amber-200 bg-amber-50",
+  },
+  TESTE: {
+    label: "Teste",
+    dot: "bg-blue-500",
+    chip: "bg-blue-100 text-blue-800 border-blue-200",
+    card: "border-blue-200 bg-blue-50",
+  },
+  INATIVA: {
+    label: "Inativa",
+    dot: "bg-zinc-400",
+    chip: "bg-zinc-100 text-zinc-700 border-zinc-200",
+    card: "border-zinc-200 bg-zinc-50",
+  },
+};
+const ordemStatus = ["ATIVA", "ATENCAO", "TESTE", "INATIVA"];
+
+const normalizar = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+
+const formatarReais = (valor) =>
+  Number(valor ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export function Lojas() {
+  const navigate = useNavigate();
   const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
+  // Operadores não têm a tela de Máquinas no menu
+  const veMaquinas = !ehEquipeOperacional(usuario?.role);
+
   const [lojas, setLojas] = useState([]);
+  const [manutencoesPorLoja, setManutencoesPorLoja] = useState({});
+  const [estoqueBaixoPorLoja, setEstoqueBaixoPorLoja] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deleteDialog, setDeleteDialog] = useState({
-    open: false,
-    lojaId: null,
-  });
+  const [busca, setBusca] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("todas");
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, loja: null });
 
   useEffect(() => {
     carregarLojas();
@@ -30,14 +69,34 @@ export function Lojas() {
   const carregarLojas = async () => {
     try {
       setLoading(true);
-      const response = await api.get("/lojas");
-      setLojas(response.data);
-      setError("");
-    } catch (error) {
-      setError(
-        "Erro ao carregar lojas: " +
-          (error.response?.data?.error || error.message),
+      const [lojasRes, manutencoesRes, alertasRes] = await Promise.all([
+        api.get("/lojas"),
+        api.get("/manutencoes", { params: { status: "PENDENTE" } }).catch(() => ({ data: [] })),
+        api.get("/estoque-lojas/alertas").catch(() => ({ data: [] })),
+      ]);
+
+      const manut = {};
+      for (const m of Array.isArray(manutencoesRes.data) ? manutencoesRes.data : []) {
+        if (m.status && m.status !== "PENDENTE") continue;
+        const lojaId = m.lojaId ?? m.loja?.id ?? m.maquina?.lojaId;
+        if (lojaId) manut[lojaId] = (manut[lojaId] || 0) + 1;
+      }
+
+      const baixo = {};
+      for (const a of Array.isArray(alertasRes.data) ? alertasRes.data : []) {
+        const lojaId = a.lojaId ?? a.loja?.id;
+        if (!lojaId) continue;
+        (baixo[lojaId] ||= []).push(a);
+      }
+
+      setLojas(
+        (lojasRes.data || []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
       );
+      setManutencoesPorLoja(manut);
+      setEstoqueBaixoPorLoja(baixo);
+      setError("");
+    } catch (err) {
+      setError("Erro ao carregar lojas: " + (err.response?.data?.error || err.message));
     } finally {
       setLoading(false);
     }
@@ -46,175 +105,76 @@ export function Lojas() {
   const handleDelete = async (id) => {
     try {
       await api.delete(`/lojas/${id}`);
-      setLojas(lojas.filter((loja) => loja.id !== id));
-      setDeleteDialog({ open: false, lojaId: null });
+      setLojas((atual) => atual.filter((loja) => loja.id !== id));
       setError("");
-    } catch (error) {
-      setDeleteDialog({ open: false, lojaId: null });
-      setError(
-        "Erro ao excluir loja: " +
-          (error.response?.data?.error || error.message),
-      );
+    } catch (err) {
+      setError("Erro ao excluir loja: " + (err.response?.data?.error || err.message));
+    } finally {
+      setDeleteDialog({ open: false, loja: null });
     }
   };
 
-  const headers = [
-    {
-      label: "Nome",
-      key: "nome",
-      icon: (
-        <svg
-          className="w-4 h-4 text-primary"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-        >
-          <path
-            fillRule="evenodd"
-            d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a1 1 0 110 2h-3a1 1 0 01-1-1v-2a1 1 0 00-1-1H9a1 1 0 00-1 1v2a1 1 0 01-1 1H4a1 1 0 110-2V4zm3 1h2v2H7V5zm2 4H7v2h2V9zm2-4h2v2h-2V5zm2 4h-2v2h2V9z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: "Endereço",
-      key: "endereco",
-      icon: (
-        <svg
-          className="w-4 h-4 text-blue-600"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-    {
-      label: "Telefone",
-      key: "telefone",
-      icon: (
-        <svg
-          className="w-4 h-4 text-green-600"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-        >
-          <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-        </svg>
-      ),
-    },
-    {
-      label: "Valor Ficha",
-      key: "valorFichaPadrao",
-      render: (loja) => {
-        const valor = Number(loja.valorFichaPadrao ?? 2.5);
-        return (
-          <span className="font-semibold text-gray-700">
-            R$ {valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-          </span>
+  const itens = useMemo(
+    () =>
+      lojas.map((loja) => {
+        const manutencoes = manutencoesPorLoja[loja.id] || 0;
+        const estoqueBaixo = estoqueBaixoPorLoja[loja.id] || [];
+        const maquinas = loja.maquinas || [];
+        let statusCodigo = "ATIVA";
+        if (!loja.ativo) statusCodigo = "INATIVA";
+        else if (loja.teste) statusCodigo = "TESTE";
+        else if (manutencoes > 0 || estoqueBaixo.length > 0) statusCodigo = "ATENCAO";
+        return {
+          loja,
+          statusCodigo,
+          status: statusLoja[statusCodigo],
+          manutencoes,
+          estoqueBaixo,
+          totalMaquinas: maquinas.length,
+          maquinasAtivas: maquinas.filter((m) => m.ativo !== false).length,
+        };
+      }),
+    [lojas, manutencoesPorLoja, estoqueBaixoPorLoja],
+  );
+
+  const totais = useMemo(() => {
+    const t = { total: 0, maquinas: 0, comManutencao: 0, comEstoqueBaixo: 0 };
+    for (const item of itens) {
+      t[item.statusCodigo] = (t[item.statusCodigo] || 0) + 1;
+      if (item.statusCodigo === "INATIVA") continue;
+      t.total += 1;
+      t.maquinas += item.maquinasAtivas;
+      if (item.manutencoes > 0) t.comManutencao += 1;
+      if (item.estoqueBaixo.length > 0) t.comEstoqueBaixo += 1;
+    }
+    return t;
+  }, [itens]);
+
+  const itensFiltrados = useMemo(() => {
+    const termo = normalizar(busca);
+    return itens.filter((item) => {
+      if (filtroStatus === "todas" && item.statusCodigo === "INATIVA") return false;
+      if (filtroStatus === "manutencao" && item.manutencoes === 0) return false;
+      if (filtroStatus === "estoque" && item.estoqueBaixo.length === 0) return false;
+      if (ordemStatus.includes(filtroStatus) && item.statusCodigo !== filtroStatus) return false;
+      if (termo) {
+        const { loja } = item;
+        const alvo = normalizar(
+          `${loja.nome} ${loja.endereco} ${loja.cidade} ${loja.estado} ${loja.responsavel}`,
         );
-      },
-    },
-    {
-      label: "Status",
-      key: "ativo",
-      render: (loja) => (
-        <div className="flex flex-wrap gap-1">
-          <Badge variant={loja.ativo ? "success" : "danger"}>
-            {loja.ativo ? "Ativa" : "Inativa"}
-          </Badge>
-          {loja.teste && <Badge variant="warning">🧪 Teste</Badge>}
-        </div>
-      ),
-    },
-    {
-      label: "Máquinas",
-      key: "maquinas",
-      render: (loja) => (
-        <span className="font-semibold text-gray-700">
-          {loja.maquinas?.length || 0} máquina(s)
-        </span>
-      ),
-    },
-    {
-      label: "Ações",
-      key: "acoes",
-      render: (loja) => (
-        <div className="flex gap-2">
-          <Link
-            to={`/lojas/${loja.id}`}
-            className="text-green-600 hover:text-green-800 font-medium flex items-center gap-1"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-              />
-            </svg>
-            Ver
-          </Link>
-          {usuario?.role === "ADMIN" && (
-            <>
-              <Link
-                to={`/lojas/${loja.id}/editar`}
-                className="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                  />
-                </svg>
-                Editar
-              </Link>
-              <button
-                onClick={() => setDeleteDialog({ open: true, lojaId: loja.id })}
-                className="text-red-600 hover:text-red-800 font-medium flex items-center gap-1"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-                Excluir
-              </button>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
+        if (!alvo.includes(termo)) return false;
+      }
+      return true;
+    });
+  }, [itens, busca, filtroStatus]);
+
+  const filtrosAtivos = busca || filtroStatus !== "todas";
+  const limparFiltros = () => {
+    setBusca("");
+    setFiltroStatus("todas");
+  };
+  const alternarStatus = (valor) =>
+    setFiltroStatus((atual) => (atual === valor ? "todas" : valor));
 
   if (loading) return <PageLoader />;
 
@@ -222,118 +182,314 @@ export function Lojas() {
     <div className="min-h-screen bg-background-light bg-pattern teddy-pattern">
       <Navbar />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <PageHeader
-          title="Lojas"
-          subtitle="Gerencie as lojas do sistema"
-          icon="🏪"
-          action={
-            usuario?.role === "ADMIN" ? (
-              <Link
-                to="/lojas/nova"
-                className="btn-primary flex items-center gap-2"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                  />
-                </svg>
-                Nova Loja
-              </Link>
-            ) : undefined
-          }
-        />
-
-        {error && (
-          <AlertBox type="error" message={error} onClose={() => setError("")} />
-        )}
-
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="card bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-90">Total de Lojas</p>
-                <p className="text-3xl font-bold">{lojas.length}</p>
-              </div>
-              <svg
-                className="w-12 h-12 opacity-80"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a1 1 0 110 2h-3a1 1 0 01-1-1v-2a1 1 0 00-1-1H9a1 1 0 00-1 1v2a1 1 0 01-1 1H4a1 1 0 110-2V4zm3 1h2v2H7V5zm2 4H7v2h2V9zm2-4h2v2h-2V5zm2 4h-2v2h2V9z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </div>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Visão das Lojas</h1>
+            <p className="mt-2 text-gray-600">
+              Máquinas, manutenções pendentes e estoque para repor em cada loja.
+            </p>
           </div>
-
-          <div className="card bg-gradient-to-br from-green-500 to-green-600 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-90">Lojas Ativas</p>
-                <p className="text-3xl font-bold">
-                  {lojas.filter((l) => l.ativo).length}
-                </p>
-              </div>
-              <svg
-                className="w-12 h-12 opacity-80"
-                fill="currentColor"
-                viewBox="0 0 20 20"
+          <div className="flex flex-wrap gap-2">
+            {veMaquinas && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => navigate("/maquinas")}
               >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <div className="card bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm opacity-90">Total de Máquinas</p>
-                <p className="text-3xl font-bold">
-                  {lojas.reduce(
-                    (acc, loja) => acc + (loja.maquinas?.length || 0),
-                    0,
-                  )}
-                </p>
-              </div>
-              <svg
-                className="w-12 h-12 opacity-80"
-                fill="currentColor"
-                viewBox="0 0 20 20"
+                🎰 Máquinas
+              </button>
+            )}
+            {ehAdmin && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => navigate("/lojas/nova")}
               >
-                <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" />
-              </svg>
-            </div>
+                Nova loja
+              </button>
+            )}
           </div>
         </div>
 
-        <DataTable
-          headers={headers}
-          data={lojas}
-          emptyMessage="Nenhuma loja cadastrada. Clique em 'Nova Loja' para começar."
-        />
-      </div>
+        {error && <AlertBox type="error" message={error} onClose={() => setError("")} />}
+
+        <section className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={limparFiltros}
+            className="rounded-lg bg-linear-to-br from-zinc-800 to-zinc-950 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Lojas</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.total}</p>
+            <p className="mt-1 text-xs opacity-75">
+              ativas{totais.TESTE ? ` · ${totais.TESTE} de teste` : ""}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => veMaquinas && navigate("/maquinas")}
+            className="rounded-lg bg-linear-to-br from-emerald-500 to-emerald-700 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Máquinas</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.maquinas}</p>
+            <p className="mt-1 text-xs opacity-75">ativas nas lojas</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarStatus("manutencao")}
+            className="rounded-lg bg-linear-to-br from-amber-500 to-red-600 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Com manutenção</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.comManutencao}</p>
+            <p className="mt-1 text-xs opacity-75">lojas com manutenção pendente</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarStatus("estoque")}
+            className="rounded-lg bg-linear-to-br from-orange-400 to-orange-600 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Estoque para repor</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.comEstoqueBaixo}</p>
+            <p className="mt-1 text-xs opacity-75">lojas com produto abaixo do mínimo</p>
+          </button>
+        </section>
+
+        <section className="mb-6 rounded-lg border border-orange-100 bg-white p-5 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2">
+              <label htmlFor="busca-loja" className="mb-2 block text-sm font-semibold text-gray-700">
+                Buscar
+              </label>
+              <input
+                id="busca-loja"
+                type="search"
+                className="input-field"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Nome, endereço, cidade ou responsável..."
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label htmlFor="situacao-loja" className="mb-2 block text-sm font-semibold text-gray-700">
+                Situação
+              </label>
+              <select
+                id="situacao-loja"
+                className="select-field"
+                value={filtroStatus}
+                onChange={(e) => setFiltroStatus(e.target.value)}
+              >
+                <option value="todas">Todas (sem inativas)</option>
+                {ordemStatus.map((status) => (
+                  <option key={status} value={status}>
+                    {statusLoja[status].label}
+                  </option>
+                ))}
+                <option value="manutencao">Com manutenção pendente</option>
+                <option value="estoque">Com estoque para repor</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {ordemStatus.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filtroStatus === status}
+                onClick={() => alternarStatus(status)}
+                className={`rounded-full border px-3 py-1 text-sm font-bold ${statusLoja[status].chip} ${
+                  filtroStatus === status ? "ring-2 ring-offset-1 ring-gray-400" : ""
+                }`}
+              >
+                <span
+                  className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${statusLoja[status].dot}`}
+                />
+                {statusLoja[status].label}: {totais[status] || 0}
+              </button>
+            ))}
+            {filtrosAtivos && (
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="ml-auto text-sm font-semibold text-orange-700 hover:underline"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        </section>
+
+        <p className="mb-3 text-sm text-gray-600">
+          <strong className="text-gray-900">{itensFiltrados.length}</strong>{" "}
+          {itensFiltrados.length === 1 ? "loja encontrada" : "lojas encontradas"}
+        </p>
+
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {itensFiltrados.map((item) => {
+            const { loja } = item;
+            const local = [loja.cidade, loja.estado].filter(Boolean).join(" - ");
+            return (
+              <article
+                key={loja.id}
+                className={`relative flex flex-col rounded-lg border p-5 shadow-sm ${item.status.card}`}
+              >
+                <span
+                  className={`absolute right-4 top-4 h-4 w-4 rounded-full ring-4 ring-white ${item.status.dot}`}
+                  title={item.status.label}
+                />
+                <div className="pr-8">
+                  {local && (
+                    <p className="text-xs font-bold uppercase text-gray-500">{local}</p>
+                  )}
+                  <h2 className="mt-1 text-xl font-bold text-gray-900">{loja.nome}</h2>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {loja.endereco || "Sem endereço"}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <span className={`rounded-full border px-3 py-1 text-xs font-bold ${item.status.chip}`}>
+                    {item.status.label}
+                  </span>
+                  {item.manutencoes > 0 && (
+                    <span className="rounded-full border border-red-200 bg-red-100 px-3 py-1 text-xs font-bold text-red-800">
+                      {item.manutencoes}{" "}
+                      {item.manutencoes === 1 ? "manutenção pendente" : "manutenções pendentes"}
+                    </span>
+                  )}
+                  {item.estoqueBaixo.length > 0 && (
+                    <span
+                      className="rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800"
+                      title={item.estoqueBaixo
+                        .map(
+                          (a) =>
+                            `${a.produto?.nome || "Produto"}: ${a.quantidade} (mín. ${a.estoqueMinimo})`,
+                        )
+                        .join("\n")}
+                    >
+                      {item.estoqueBaixo.length}{" "}
+                      {item.estoqueBaixo.length === 1 ? "produto para repor" : "produtos para repor"}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Máquinas</p>
+                    <p className="mt-1 font-bold text-gray-900 tabular-nums">
+                      {item.maquinasAtivas}
+                      {item.totalMaquinas > item.maquinasAtivas && (
+                        <span className="ml-1 text-xs font-semibold text-gray-500">
+                          +{item.totalMaquinas - item.maquinasAtivas} inativa(s)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Valor ficha</p>
+                    <p className="mt-1 font-bold text-gray-900">
+                      {formatarReais(loja.valorFichaPadrao ?? 2.5)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Responsável</p>
+                    <p className="mt-1 font-bold text-gray-900">{loja.responsavel || "-"}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Telefone</p>
+                    <p className="mt-1 font-bold text-gray-900">
+                      {loja.telefone ? (
+                        <a href={`tel:${loja.telefone}`} className="hover:underline">
+                          {loja.telefone}
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {item.estoqueBaixo.length > 0 && (
+                  <ul className="mt-4 space-y-1 rounded-lg bg-white/80 p-3 text-sm text-gray-700">
+                    {item.estoqueBaixo.slice(0, 3).map((a) => (
+                      <li key={a.produtoId} className="flex justify-between gap-2">
+                        <span className="truncate">
+                          {a.produto?.emoji || "🧸"} {a.produto?.nome || "Produto"}
+                        </span>
+                        <span className="shrink-0 font-bold text-orange-700 tabular-nums">
+                          {a.quantidade} / mín. {a.estoqueMinimo}
+                        </span>
+                      </li>
+                    ))}
+                    {item.estoqueBaixo.length > 3 && (
+                      <li className="text-xs text-gray-500">
+                        e mais {item.estoqueBaixo.length - 3}…
+                      </li>
+                    )}
+                  </ul>
+                )}
+
+                <div className="mt-auto flex flex-wrap justify-end gap-2 pt-4">
+                  {ehAdmin && (
+                    <button
+                      type="button"
+                      className="btn-secondary text-sm text-red-600!"
+                      onClick={() => setDeleteDialog({ open: true, loja })}
+                    >
+                      Excluir
+                    </button>
+                  )}
+                  {ehAdmin && (
+                    <button
+                      type="button"
+                      className="btn-secondary text-sm"
+                      onClick={() => navigate(`/lojas/${loja.id}/editar`)}
+                    >
+                      Editar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-primary text-sm"
+                    onClick={() => navigate(`/lojas/${loja.id}`)}
+                  >
+                    Ver loja
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        {itensFiltrados.length === 0 && (
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-gray-600">
+            {lojas.length === 0 ? (
+              "Nenhuma loja cadastrada ainda."
+            ) : (
+              <>
+                Nenhuma loja encontrada com estes filtros.{" "}
+                <button
+                  type="button"
+                  onClick={limparFiltros}
+                  className="font-semibold text-orange-700 hover:underline"
+                >
+                  Limpar filtros
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </main>
 
       <ConfirmDialog
         isOpen={deleteDialog.open}
-        onClose={() => setDeleteDialog({ open: false, lojaId: null })}
-        onConfirm={() => handleDelete(deleteDialog.lojaId)}
-        title="Excluir Loja"
-        message="Tem certeza que deseja excluir esta loja? Esta ação não pode ser desfeita e todas as máquinas associadas também serão removidas."
+        onClose={() => setDeleteDialog({ open: false, loja: null })}
+        onConfirm={() => handleDelete(deleteDialog.loja?.id)}
+        title="Excluir loja"
+        message={`Excluir "${deleteDialog.loja?.nome}"? Isso não pode ser desfeito e as máquinas dessa loja também serão removidas.`}
         confirmText="Sim, excluir"
         cancelText="Cancelar"
         type="danger"

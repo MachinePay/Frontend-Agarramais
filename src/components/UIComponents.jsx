@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { IAgarraAssistente } from "./IAgarraAssistente";
 
 /**
@@ -6,16 +7,20 @@ import { IAgarraAssistente } from "./IAgarraAssistente";
 export function PageHeader({ title, subtitle, icon, action }) {
   return (
     <>
-    <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 className="text-4xl font-bold mb-2 flex items-center gap-3">
-          {icon && <span className="text-5xl">{icon}</span>}
-          <span className="text-gradient">{title}</span>
+    <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-3">
+          {icon && (
+            <span className="text-3xl md:text-4xl leading-none" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <span>{title}</span>
         </h1>
-        {subtitle && <p className="text-gray-600 text-lg">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-gray-600">{subtitle}</p>}
       </div>
       {action && (
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           {typeof action === "object" && action.label ? (
             <button onClick={action.onClick} className="btn-primary">
               {action.label}
@@ -36,28 +41,38 @@ export function PageHeader({ title, subtitle, icon, action }) {
  */
 export function StatsGrid({ stats }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      {stats.map((stat, index) => (
-        <div
-          key={index}
-          className={`stat-card ${
-            stat.gradient || "bg-gradient-to-br from-primary to-accent-yellow"
-          }`}
-        >
-          <div className="relative z-10">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium opacity-90">{stat.label}</h3>
-              {stat.icon && (
-                <div className="w-8 h-8 opacity-80">{stat.icon}</div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+      {stats.map((stat, index) => {
+        const Tag = stat.onClick ? "button" : "div";
+        return (
+          <Tag
+            key={index}
+            type={stat.onClick ? "button" : undefined}
+            onClick={stat.onClick}
+            aria-pressed={stat.onClick ? Boolean(stat.active) : undefined}
+            className={`stat-card text-left ${
+              stat.gradient || "bg-gradient-to-br from-amber-500 to-amber-600"
+            } ${stat.onClick ? "cursor-pointer hover:brightness-105" : ""} ${
+              stat.active ? "ring-4 ring-offset-2 ring-amber-300" : ""
+            }`}
+          >
+            <div className="relative z-10">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <h3 className="text-sm font-medium opacity-90">{stat.label}</h3>
+                {stat.icon && (
+                  <div className="text-xl leading-none opacity-90" aria-hidden="true">
+                    {stat.icon}
+                  </div>
+                )}
+              </div>
+              <p className="text-2xl md:text-3xl font-bold tabular-nums">{stat.value}</p>
+              {stat.subtitle && (
+                <p className="text-xs opacity-80 mt-1">{stat.subtitle}</p>
               )}
             </div>
-            <p className="text-3xl font-bold">{stat.value}</p>
-            {stat.subtitle && (
-              <p className="text-xs opacity-75 mt-1">{stat.subtitle}</p>
-            )}
-          </div>
-        </div>
-      ))}
+          </Tag>
+        );
+      })}
     </div>
   );
 }
@@ -69,6 +84,9 @@ export function DataTable({
   headers,
   data,
   emptyMessage = "Nenhum dado encontrado",
+  rowKey = "id",
+  onRowClick,
+  rowClassName,
 }) {
   // Proteção contra dados inválidos
   if (!headers || !Array.isArray(headers) || headers.length === 0) {
@@ -83,8 +101,8 @@ export function DataTable({
 
   if (!data || !Array.isArray(data) || data.length === 0) {
     return (
-      <div className="card text-center py-12">
-        <div className="text-6xl mb-4">📊</div>
+      <div className="card text-center py-10">
+        <div className="text-4xl mb-3" aria-hidden="true">📭</div>
         <p className="text-gray-600">{emptyMessage}</p>
       </div>
     );
@@ -97,7 +115,7 @@ export function DataTable({
           <thead>
             <tr>
               {headers.map((header, index) => (
-                <th key={index}>
+                <th key={index} scope="col" className={header.className}>
                   <div className="flex items-center gap-2">
                     {header.icon && header.icon}
                     {header.label}
@@ -108,9 +126,15 @@ export function DataTable({
           </thead>
           <tbody>
             {data.map((row, rowIndex) => (
-              <tr key={rowIndex}>
+              <tr
+                key={row?.[rowKey] ?? rowIndex}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={`${onRowClick ? "cursor-pointer" : ""} ${
+                  rowClassName ? rowClassName(row) || "" : ""
+                }`}
+              >
                 {headers.map((header, cellIndex) => (
-                  <td key={cellIndex}>
+                  <td key={cellIndex} className={header.className}>
                     {header.render ? header.render(row) : row[header.key]}
                   </td>
                 ))}
@@ -181,7 +205,10 @@ export function AlertBox({ type = "info", title, message, onClose }) {
   const config = configs[type];
 
   return (
-    <div className={`alert ${config.class} animate-pulse`}>
+    <div
+      className={`alert ${config.class} mb-4`}
+      role={type === "error" || type === "warning" ? "alert" : "status"}
+    >
       <div className="flex items-start justify-between">
         <div className="flex items-start gap-3 flex-1">
           <div className="flex-shrink-0 mt-0.5">{config.icon}</div>
@@ -192,7 +219,9 @@ export function AlertBox({ type = "info", title, message, onClose }) {
         </div>
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Fechar aviso"
             className="flex-shrink-0 ml-4 hover:opacity-70 transition-opacity"
           >
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -213,6 +242,33 @@ export function AlertBox({ type = "info", title, message, onClose }) {
  * Modal - Componente de modal/dialog
  */
 export function Modal({ isOpen, onClose, title, children, size = "md" }) {
+  const painelRef = useRef(null);
+  // Guardado em ref: as telas passam uma função nova a cada render e o efeito
+  // abaixo não pode rodar de novo (roubaria o foco do campo sendo digitado)
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // Esc fecha, a página atrás não rola e o foco vai para dentro do modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const aoTeclar = (e) => {
+      if (e.key === "Escape") onCloseRef.current?.();
+    };
+    const overflowAntes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", aoTeclar);
+    // Respeita um campo com autoFocus dentro do modal
+    if (!painelRef.current?.contains(document.activeElement)) {
+      painelRef.current?.focus();
+    }
+    return () => {
+      document.body.style.overflow = overflowAntes;
+      document.removeEventListener("keydown", aoTeclar);
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const sizeClasses = {
@@ -224,22 +280,30 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+      <div className="flex items-center justify-center min-h-screen px-4 py-6 text-center">
         {/* Overlay */}
         <div
           className="fixed inset-0 bg-black/50 transition-opacity"
           onClick={onClose}
+          aria-hidden="true"
         ></div>
 
         {/* Modal */}
         <div
-          className={`relative card ${sizeClasses[size]} w-full transform transition-all`}
+          ref={painelRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={typeof title === "string" ? title : undefined}
+          className={`relative card text-left ${sizeClasses[size] || sizeClasses.md} w-full shadow-xl outline-none`}
         >
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
-            <h3 className="text-2xl font-bold text-gradient">{title}</h3>
+          <div className="flex items-center justify-between gap-4 mb-5 pb-4 border-b border-gray-200">
+            <h3 className="text-xl font-bold text-gray-900">{title}</h3>
             <button
+              type="button"
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              aria-label="Fechar"
+              className="-m-2 p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
             >
               <svg
                 className="w-6 h-6"
@@ -266,13 +330,16 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }) {
 /**
  * Badge - Componente de badge/tag
  */
-export function Badge({ children, variant = "info", size = "md" }) {
+export function Badge({ children, variant, type, size = "md" }) {
   const variants = {
     success: "badge-success",
     danger: "badge-danger",
+    error: "badge-danger",
     warning: "badge-warning",
     info: "badge-info",
   };
+  // Algumas telas passam `type` em vez de `variant`
+  const tom = variants[variant || type] || variants.info;
 
   const sizes = {
     sm: "text-xs px-2 py-0.5",
@@ -281,7 +348,7 @@ export function Badge({ children, variant = "info", size = "md" }) {
   };
 
   return (
-    <span className={`badge ${variants[variant]} ${sizes[size]}`}>
+    <span className={`badge ${tom} ${sizes[size] || sizes.md}`}>
       {children}
     </span>
   );
@@ -305,11 +372,12 @@ export function ConfirmDialog({
       <div className="mb-6">
         <p className="text-gray-700">{message}</p>
       </div>
-      <div className="flex gap-3 justify-end">
-        <button onClick={onClose} className="btn-secondary">
+      <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+        <button type="button" onClick={onClose} className="btn-secondary">
           {cancelText}
         </button>
         <button
+          type="button"
           onClick={() => {
             onConfirm();
             onClose();

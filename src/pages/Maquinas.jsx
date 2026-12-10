@@ -1,261 +1,394 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
-import {
-  PageHeader,
-  StatsGrid,
-  DataTable,
-  Badge,
-  ConfirmDialog,
-  AlertBox,
-} from "../components/UIComponents";
-import { PageLoader, EmptyState } from "../components/Loading";
+import { ConfirmDialog, AlertBox } from "../components/UIComponents";
+import { PageLoader } from "../components/Loading";
+
+// Situação de cada máquina (calculada aqui: a máquina não tem um campo de status)
+const statusMaquina = {
+  EM_OPERACAO: {
+    label: "Em operação",
+    dot: "bg-emerald-500",
+    chip: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    card: "border-emerald-200 bg-emerald-50",
+  },
+  EM_MANUTENCAO: {
+    label: "Em manutenção",
+    dot: "bg-amber-500",
+    chip: "bg-amber-100 text-amber-800 border-amber-200",
+    card: "border-amber-200 bg-amber-50",
+  },
+  SEM_LOJA: {
+    label: "Sem loja",
+    dot: "bg-slate-500",
+    chip: "bg-slate-100 text-slate-700 border-slate-200",
+    card: "border-slate-200 bg-slate-50",
+  },
+  INATIVA: {
+    label: "Inativa",
+    dot: "bg-zinc-400",
+    chip: "bg-zinc-100 text-zinc-700 border-zinc-200",
+    card: "border-zinc-200 bg-zinc-50",
+  },
+};
+const ordemStatus = ["EM_OPERACAO", "EM_MANUTENCAO", "SEM_LOJA", "INATIVA"];
+
+const POR_PAGINA = 12;
+
+const numero = (valor) => {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const formatarData = (valor) => {
+  if (!valor) return "Sem movimentação";
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return "Sem movimentação";
+  return data.toLocaleDateString("pt-BR");
+};
+
+const normalizar = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+
+const obterStatusCodigo = (maquina, manutencoesPendentes) => {
+  if (maquina.ativo === false) return "INATIVA";
+  if (!maquina.lojaId) return "SEM_LOJA";
+  if (manutencoesPendentes > 0) return "EM_MANUTENCAO";
+  return "EM_OPERACAO";
+};
 
 export function Maquinas() {
   const navigate = useNavigate();
   const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
+
   const [maquinas, setMaquinas] = useState([]);
   const [lojas, setLojas] = useState([]);
+  const [manutencoesPorMaquina, setManutencoesPorMaquina] = useState({});
+  const [estoqueBaixo, setEstoqueBaixo] = useState({}); // maquinaId -> alerta
+  // Estoque e última movimentação: buscados só para as máquinas da página aberta
+  const [detalhes, setDetalhes] = useState({});
   const [loading, setLoading] = useState(true);
+  const [recarregar, setRecarregar] = useState(0);
   const [deleteId, setDeleteId] = useState(null);
   const [maquinaParaDeletar, setMaquinaParaDeletar] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [filtroLoja, setFiltroLoja] = useState("");
-  const [filtroNome, setFiltroNome] = useState("");
-  const [mostrarInativas, setMostrarInativas] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("ativas");
+  const [filtroLoja, setFiltroLoja] = useState("todas");
+  const [soEstoqueBaixo, setSoEstoqueBaixo] = useState(false);
+  const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
-    carregarDados();
-  }, [mostrarInativas]); // Recarrega quando o filtro muda
+    const carregar = async () => {
+      try {
+        setLoading(true);
+        const [maquinasRes, lojasRes, manutencoesRes, alertasRes] = await Promise.all([
+          api.get("/maquinas?incluirInativas=true"),
+          api.get("/lojas"),
+          api.get("/manutencoes", { params: { status: "PENDENTE" } }).catch(() => ({ data: [] })),
+          api.get("/relatorios/alertas-estoque").catch(() => ({ data: null })),
+        ]);
 
-  const carregarDados = async () => {
-    try {
-      setLoading(true);
-      const urlMaquinas = mostrarInativas
-        ? "/maquinas?incluirInativas=true"
-        : "/maquinas";
+        const contagem = {};
+        const listaManut = Array.isArray(manutencoesRes.data)
+          ? manutencoesRes.data
+          : manutencoesRes.data?.manutencoes || [];
+        for (const m of listaManut) {
+          if (m.status && m.status !== "PENDENTE") continue;
+          const id = m.maquinaId ?? m.maquina?.id;
+          if (id) contagem[id] = (contagem[id] || 0) + 1;
+        }
 
-      const [maquinasRes, lojasRes] = await Promise.all([
-        api.get(urlMaquinas),
-        api.get("/lojas"),
-      ]);
-      console.log("Máquinas recebidas:", maquinasRes.data);
-      console.log("Lojas recebidas:", lojasRes.data);
-      setMaquinas(maquinasRes.data);
-      setLojas(lojasRes.data);
-    } catch (error) {
-      setError(
-        "Erro ao carregar dados: " +
-          (error.response?.data?.error || error.message)
-      );
-    } finally {
-      setLoading(false);
+        const baixo = {};
+        for (const alerta of alertasRes.data?.alertas || []) {
+          if (alerta.maquina?.id) baixo[alerta.maquina.id] = alerta;
+        }
+
+        setMaquinas(maquinasRes.data || []);
+        setLojas((lojasRes.data || []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+        setManutencoesPorMaquina(contagem);
+        setEstoqueBaixo(baixo);
+        setDetalhes({});
+        setError("");
+      } catch (err) {
+        setError(
+          "Erro ao carregar máquinas: " + (err.response?.data?.error || err.message),
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+    carregar();
+  }, [recarregar]);
+
+  const lojaPorId = useMemo(
+    () => new Map(lojas.map((loja) => [loja.id, loja])),
+    [lojas],
+  );
+
+  const itens = useMemo(
+    () =>
+      maquinas.map((maquina) => {
+        const statusCodigo = obterStatusCodigo(
+          maquina,
+          manutencoesPorMaquina[maquina.id] || 0,
+        );
+        return {
+          maquina,
+          statusCodigo,
+          status: statusMaquina[statusCodigo],
+          lojaNome: maquina.loja?.nome || lojaPorId.get(maquina.lojaId)?.nome || "",
+          manutencoesPendentes: manutencoesPorMaquina[maquina.id] || 0,
+          alertaEstoque: maquina.ativo !== false ? estoqueBaixo[maquina.id] : null,
+        };
+      }),
+    [maquinas, manutencoesPorMaquina, estoqueBaixo, lojaPorId],
+  );
+
+  const totais = useMemo(() => {
+    const t = { total: 0, estoqueBaixo: 0, capacidade: 0 };
+    for (const item of itens) {
+      t[item.statusCodigo] = (t[item.statusCodigo] || 0) + 1;
+      if (item.statusCodigo === "INATIVA") continue;
+      t.total += 1;
+      t.capacidade += numero(item.maquina.capacidadePadrao);
+      if (item.alertaEstoque) t.estoqueBaixo += 1;
     }
-  };
+    return t;
+  }, [itens]);
+
+  const itensFiltrados = useMemo(() => {
+    const termo = normalizar(busca);
+    return itens
+      .filter((item) => {
+        if (filtroStatus === "ativas" && item.statusCodigo === "INATIVA") return false;
+        if (filtroStatus !== "ativas" && filtroStatus !== item.statusCodigo) return false;
+        if (filtroLoja === "sem-loja" && item.maquina.lojaId) return false;
+        if (filtroLoja !== "todas" && filtroLoja !== "sem-loja" && item.maquina.lojaId !== filtroLoja)
+          return false;
+        if (soEstoqueBaixo && !item.alertaEstoque) return false;
+        if (termo) {
+          const alvo = normalizar(
+            `${item.maquina.codigo} ${item.maquina.nome} ${item.maquina.tipo} ${item.lojaNome}`,
+          );
+          if (!alvo.includes(termo)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) =>
+        String(a.maquina.codigo || a.maquina.nome).localeCompare(
+          String(b.maquina.codigo || b.maquina.nome),
+          "pt-BR",
+          { numeric: true },
+        ),
+      );
+  }, [itens, busca, filtroStatus, filtroLoja, soEstoqueBaixo]);
+
+  // Volta para a página 1 quando o filtro muda
+  useEffect(() => {
+    setPagina(1);
+  }, [busca, filtroStatus, filtroLoja, soEstoqueBaixo]);
+
+  const totalPaginas = Math.max(1, Math.ceil(itensFiltrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const itensDaPagina = itensFiltrados.slice(
+    (paginaAtual - 1) * POR_PAGINA,
+    paginaAtual * POR_PAGINA,
+  );
+
+  // Última movimentação (estoque atual, data, quanto saiu) das máquinas visíveis.
+  // Só busca as da página aberta; cada máquina é buscada uma vez.
+  const idsDaPagina = itensDaPagina.map((item) => item.maquina.id).join(",");
+  const pedidosFeitos = useRef(new Set());
+  useEffect(() => {
+    pedidosFeitos.current = new Set();
+  }, [recarregar]);
+  useEffect(() => {
+    const faltando = idsDaPagina
+      .split(",")
+      .filter((id) => id && !pedidosFeitos.current.has(id));
+    if (faltando.length === 0) return;
+    faltando.forEach((id) => pedidosFeitos.current.add(id));
+    Promise.all(
+      faltando.map((id) =>
+        api
+          .get("/movimentacoes", { params: { maquinaId: id, limite: 1 } })
+          .then(({ data }) => [id, { ultima: (Array.isArray(data) ? data : [])[0] || null }])
+          .catch(() => [id, { ultima: null, erro: true }]),
+      ),
+    ).then((pares) => {
+      setDetalhes((d) => ({ ...d, ...Object.fromEntries(pares) }));
+    });
+  }, [idsDaPagina, recarregar]);
 
   const handleDelete = async () => {
     try {
       const response = await api.delete(`/maquinas/${deleteId}`);
-
-      // Verificar se foi soft delete ou hard delete
       if (response.data.permanentDelete) {
-        setSuccess("✅ Máquina excluída permanentemente com sucesso!");
+        setSuccess("Máquina excluída de vez.");
       } else {
         setSuccess(
-          "⚠️ Máquina desativada! Clique novamente em excluir para deletar permanentemente."
+          "Máquina desativada. Para excluir de vez, filtre por \"Inativa\" e clique em Excluir de vez.",
         );
       }
-
-      carregarDados();
-      setDeleteId(null);
-      setMaquinaParaDeletar(null);
-    } catch (error) {
-      setError(
-        "Erro ao excluir máquina: " +
-          (error.response?.data?.error || error.message)
-      );
+      setRecarregar((n) => n + 1);
+    } catch (err) {
+      setError("Erro ao excluir máquina: " + (err.response?.data?.error || err.message));
+    } finally {
       setDeleteId(null);
       setMaquinaParaDeletar(null);
     }
   };
 
-  const handleAbrirDialogDeletar = (maquina) => {
-    setDeleteId(maquina.id);
-    setMaquinaParaDeletar(maquina);
+  const limparFiltros = () => {
+    setBusca("");
+    setFiltroStatus("ativas");
+    setFiltroLoja("todas");
+    setSoEstoqueBaixo(false);
   };
+  const filtrosAtivos =
+    busca || filtroStatus !== "ativas" || filtroLoja !== "todas" || soEstoqueBaixo;
 
-  // Filtro por loja (backend já filtra por ativo/inativo)
-  const nomePesquisado = filtroNome.trim().toLocaleLowerCase("pt-BR");
-  const maquinasFiltradas = maquinas.filter((maquina) => {
-    const correspondeLoja = !filtroLoja || maquina.lojaId === filtroLoja;
-    const correspondeNome =
-      !nomePesquisado ||
-      String(maquina.nome || "")
-        .toLocaleLowerCase("pt-BR")
-        .includes(nomePesquisado);
-
-    return correspondeLoja && correspondeNome;
-  });
-
-  const stats = [
-    {
-      label: "Total de Máquinas",
-      value: maquinas.length,
-      icon: "🎰",
-      gradient: "bg-gradient-to-br from-purple-500 to-purple-600",
-    },
-    {
-      label: "Máquinas Ativas",
-      value: maquinas.filter((m) => m.ativo).length,
-      icon: "✅",
-      gradient: "bg-gradient-to-br from-green-500 to-green-600",
-    },
-    {
-      label: "Capacidade Total",
-      value: maquinas.reduce((sum, m) => sum + (m.capacidadePadrao || 0), 0),
-      icon: "📦",
-      gradient: "bg-gradient-to-br from-blue-500 to-blue-600",
-    },
-    {
-      label: "Valor Médio Ficha",
-      value:
-        maquinas.length > 0
-          ? `R$ ${(
-              maquinas.reduce((sum, m) => sum + (m.valorFicha || 0), 0) /
-              maquinas.length
-            ).toFixed(2)}`
-          : "R$ 0,00",
-      icon: "💰",
-      gradient: "bg-gradient-to-br from-yellow-500 to-yellow-600",
-    },
-  ];
-
-  const columns = [
-    {
-      key: "codigo",
-      label: "Código",
-      render: (maquina) => maquina.codigo || "-",
-    },
-    {
-      key: "nome",
-      label: "Nome",
-      render: (maquina) => maquina.nome || "-",
-    },
-    {
-      key: "loja",
-      label: "Loja",
-      render: (maquina) => {
-        console.log("Buscando loja para máquina:", maquina.lojaId, "em", lojas);
-        const loja = lojas.find((l) => l.id === maquina.lojaId);
-        return loja ? loja.nome : `N/A (ID: ${maquina.lojaId})`;
-      },
-    },
-    {
-      key: "tipo",
-      label: "Tipo",
-      render: (maquina) => maquina.tipo || "-",
-    },
-    {
-      key: "capacidadePadrao",
-      label: "Capacidade",
-      render: (maquina) => maquina.capacidadePadrao || 0,
-    },
-    {
-      key: "valorFicha",
-      label: "Valor Ficha",
-      render: (maquina) => {
-        const valor = parseFloat(maquina.valorFicha);
-        return !isNaN(valor) && valor > 0 ? `R$ ${valor.toFixed(2)}` : "-";
-      },
-    },
-    {
-      key: "ativo",
-      label: "Status",
-      render: (maquina) => (
-        <Badge variant={maquina.ativo ? "success" : "danger"}>
-          {maquina.ativo ? "Ativa" : "Inativa"}
-        </Badge>
-      ),
-    },
-    {
-      key: "acoes",
-      label: "Ações",
-      render: (maquina) => (
-        <div className="flex gap-2">
-          <button
-            onClick={() => navigate(`/maquinas/${maquina.id}/editar`)}
-            className="text-blue-600 hover:text-blue-800 font-semibold"
-            title="Editar"
-          >
-            ✏️
-          </button>
-          <button
-            onClick={() => handleAbrirDialogDeletar(maquina)}
-            className={`font-semibold ${
-              maquina.ativo
-                ? "text-orange-600 hover:text-orange-800"
-                : "text-red-600 hover:text-red-800"
-            }`}
-            title={maquina.ativo ? "Desativar" : "Excluir Permanentemente"}
-          >
-            {maquina.ativo ? "⚠️" : "🗑️"}
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  if (loading) return <PageLoader />;
+  if (loading && maquinas.length === 0) return <PageLoader />;
 
   return (
     <div className="min-h-screen bg-background-light bg-pattern teddy-pattern">
       <Navbar />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <PageHeader
-          title="Máquinas"
-          subtitle="Gerencie as máquinas de pelúcia das lojas"
-          icon="🎰"
-          action={
-            usuario?.role === "ADMIN"
-              ? {
-                  label: "Nova Máquina",
-                  onClick: () => navigate("/maquinas/nova"),
-                }
-              : undefined
-          }
-        />
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Visão das Máquinas</h1>
+            <p className="mt-2 text-gray-600">
+              Situação, estoque, loja e pontos de atenção de cada máquina.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => navigate("/manutencao")}
+            >
+              🛠️ Manutenções
+            </button>
+            {ehAdmin && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => navigate("/maquinas/nova")}
+              >
+                Nova máquina
+              </button>
+            )}
+          </div>
+        </div>
 
-        {error && (
-          <AlertBox type="error" message={error} onClose={() => setError("")} />
-        )}
+        {error && <AlertBox type="error" message={error} onClose={() => setError("")} />}
         {success && (
-          <AlertBox
-            type="success"
-            message={success}
-            onClose={() => setSuccess("")}
-          />
+          <AlertBox type="success" message={success} onClose={() => setSuccess("")} />
         )}
 
-        <StatsGrid stats={stats} />
+        <section className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <button
+            type="button"
+            onClick={limparFiltros}
+            className="rounded-lg bg-linear-to-br from-zinc-800 to-zinc-950 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Total</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.total}</p>
+            <p className="mt-1 text-xs opacity-75">máquinas ativas</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFiltroStatus("EM_OPERACAO")}
+            className="rounded-lg bg-linear-to-br from-emerald-500 to-emerald-700 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Em operação</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.EM_OPERACAO || 0}</p>
+            <p className="mt-1 text-xs opacity-75">rodando em loja</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFiltroStatus("EM_MANUTENCAO")}
+            className="rounded-lg bg-linear-to-br from-amber-500 to-red-600 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Em manutenção</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.EM_MANUTENCAO || 0}</p>
+            <p className="mt-1 text-xs opacity-75">com manutenção pendente</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSoEstoqueBaixo(true)}
+            className="rounded-lg bg-linear-to-br from-orange-400 to-orange-600 p-5 text-left text-white shadow-md"
+          >
+            <p className="text-sm font-semibold opacity-80">Estoque baixo</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.estoqueBaixo}</p>
+            <p className="mt-1 text-xs opacity-75">abaixo do alerta da máquina</p>
+          </button>
+          <div className="col-span-2 rounded-lg bg-linear-to-br from-blue-500 to-blue-700 p-5 text-white shadow-md lg:col-span-1">
+            <p className="text-sm font-semibold opacity-80">Capacidade total</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">
+              {totais.capacidade.toLocaleString("pt-BR")}
+            </p>
+            <p className="mt-1 text-xs opacity-75">pelúcias nas máquinas ativas</p>
+          </div>
+        </section>
 
-        <div className="card-gradient">
-          {/* Filtros */}
-          <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="mb-6 rounded-lg border border-orange-100 bg-white p-5 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Filtrar por Loja
+              <label htmlFor="busca-maquina" className="mb-2 block text-sm font-semibold text-gray-700">
+                Buscar
+              </label>
+              <input
+                id="busca-maquina"
+                type="search"
+                className="input-field"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Código, nome, tipo ou loja..."
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label htmlFor="situacao-maquina" className="mb-2 block text-sm font-semibold text-gray-700">
+                Situação
               </label>
               <select
+                id="situacao-maquina"
+                className="select-field"
+                value={filtroStatus}
+                onChange={(e) => setFiltroStatus(e.target.value)}
+              >
+                <option value="ativas">Todas (sem inativas)</option>
+                {ordemStatus.map((status) => (
+                  <option key={status} value={status}>
+                    {statusMaquina[status].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="loja-maquina" className="mb-2 block text-sm font-semibold text-gray-700">
+                Loja
+              </label>
+              <select
+                id="loja-maquina"
+                className="select-field"
                 value={filtroLoja}
                 onChange={(e) => setFiltroLoja(e.target.value)}
-                className="select-field"
               >
-                <option value="">Todas as Lojas</option>
+                <option value="todas">Todas</option>
+                <option value="sem-loja">Sem loja</option>
                 {lojas.map((loja) => (
                   <option key={loja.id} value={loja.id}>
                     {loja.nome}
@@ -263,58 +396,242 @@ export function Maquinas() {
                 ))}
               </select>
             </div>
-
-            <div>
-              <label
-                htmlFor="filtroNomeMaquina"
-                className="block text-sm font-semibold text-gray-700 mb-2"
-              >
-                Pesquisar por Nome
-              </label>
-              <input
-                id="filtroNomeMaquina"
-                type="search"
-                value={filtroNome}
-                onChange={(e) => setFiltroNome(e.target.value)}
-                className="input-field"
-                placeholder="Digite o nome da máquina"
-              />
-            </div>
-
-            <div className="flex items-end">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={mostrarInativas}
-                  onChange={(e) => setMostrarInativas(e.target.checked)}
-                  className="w-5 h-5 text-primary rounded focus:ring-2 focus:ring-primary"
-                />
-                <span className="text-sm font-semibold text-gray-700">
-                  Mostrar máquinas inativas
-                </span>
-              </label>
-            </div>
           </div>
 
-          {maquinasFiltradas.length > 0 ? (
-            <DataTable headers={columns} data={maquinasFiltradas} />
-          ) : (
-            <EmptyState
-              icon="🎰"
-              title="Nenhuma máquina encontrada"
-              message={
-                filtroLoja || filtroNome
-                  ? "Não há máquinas cadastradas nesta loja. Experimente selecionar outra loja."
-                  : "Cadastre sua primeira máquina para começar!"
-              }
-              action={{
-                label: "Nova Máquina",
-                onClick: () => navigate("/maquinas/nova"),
-              }}
-            />
-          )}
-        </div>
-      </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {ordemStatus.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filtroStatus === status}
+                onClick={() => setFiltroStatus((atual) => (atual === status ? "ativas" : status))}
+                className={`rounded-full border px-3 py-1 text-sm font-bold ${
+                  statusMaquina[status].chip
+                } ${filtroStatus === status ? "ring-2 ring-offset-1 ring-gray-400" : ""}`}
+              >
+                <span
+                  className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${statusMaquina[status].dot}`}
+                />
+                {statusMaquina[status].label}: {totais[status] || 0}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={soEstoqueBaixo}
+              onClick={() => setSoEstoqueBaixo((v) => !v)}
+              className={`rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-sm font-bold text-orange-800 ${
+                soEstoqueBaixo ? "ring-2 ring-offset-1 ring-gray-400" : ""
+              }`}
+            >
+              <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-orange-500" />
+              Estoque baixo: {totais.estoqueBaixo}
+            </button>
+            {filtrosAtivos && (
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="ml-auto text-sm font-semibold text-orange-700 hover:underline"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        </section>
+
+        <p className="mb-3 text-sm text-gray-600">
+          <strong className="text-gray-900">{itensFiltrados.length}</strong>{" "}
+          {itensFiltrados.length === 1 ? "máquina encontrada" : "máquinas encontradas"}
+        </p>
+
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {itensDaPagina.map((item) => {
+            const { maquina } = item;
+            const detalhe = detalhes[maquina.id];
+            const carregando = detalhe === undefined;
+            const ultima = detalhe?.ultima;
+            const capacidade = numero(maquina.capacidadePadrao);
+            const estoqueAtual = item.alertaEstoque
+              ? numero(item.alertaEstoque.estoqueAtual)
+              : numero(ultima?.totalPos);
+            const minimo = Math.round(
+              (capacidade * numero(maquina.percentualAlertaEstoque)) / 100,
+            );
+            const ocupacao = capacidade > 0 ? Math.min(100, (estoqueAtual / capacidade) * 100) : 0;
+
+            return (
+              <article
+                key={maquina.id}
+                className={`relative flex flex-col rounded-lg border p-5 shadow-sm ${item.status.card}`}
+              >
+                <span
+                  className={`absolute right-4 top-4 h-4 w-4 rounded-full ring-4 ring-white ${item.status.dot}`}
+                  title={item.status.label}
+                />
+                <div className="pr-8">
+                  <p className="text-xs font-bold uppercase text-gray-500">
+                    {maquina.codigo || "Sem código"}
+                  </p>
+                  <h2 className="mt-1 text-xl font-bold text-gray-900">
+                    {maquina.nome || "Máquina sem nome"}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {item.lojaNome || "Sem loja"}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <span className={`rounded-full border px-3 py-1 text-xs font-bold ${item.status.chip}`}>
+                    {item.status.label}
+                  </span>
+                  {item.manutencoesPendentes > 0 && (
+                    <span className="rounded-full border border-red-200 bg-red-100 px-3 py-1 text-xs font-bold text-red-800">
+                      {item.manutencoesPendentes}{" "}
+                      {item.manutencoesPendentes === 1 ? "manutenção pendente" : "manutenções pendentes"}
+                    </span>
+                  )}
+                  {item.alertaEstoque && (
+                    <span className="rounded-full border border-orange-200 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800">
+                      estoque baixo
+                    </span>
+                  )}
+                  {maquina.semFicha && (
+                    <span className="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-bold text-gray-700">
+                      sem ficha
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Estoque</p>
+                    <p
+                      className={`mt-1 font-bold tabular-nums ${
+                        item.alertaEstoque ? "text-orange-700" : "text-gray-900"
+                      }`}
+                    >
+                      {carregando && !item.alertaEstoque ? "…" : estoqueAtual} / {capacidade}
+                    </p>
+                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
+                      <div
+                        className={`h-1.5 rounded-full ${
+                          item.alertaEstoque ? "bg-orange-500" : "bg-emerald-500"
+                        }`}
+                        style={{ width: `${carregando && !item.alertaEstoque ? 0 : ocupacao}%` }}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500">alerta abaixo de {minimo}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Última mov.</p>
+                    <p className="mt-1 font-bold text-gray-900">
+                      {carregando
+                        ? "Carregando..."
+                        : formatarData(ultima?.dataColeta || ultima?.createdAt)}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {ultima ? `saíram ${numero(ultima.sairam)} · ${ultima.usuario?.nome || "—"}` : " "}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Tipo</p>
+                    <p className="mt-1 font-bold text-gray-900">{maquina.tipo || "-"}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-3">
+                    <p className="text-xs font-bold uppercase text-gray-500">Valor ficha</p>
+                    <p className="mt-1 font-bold text-gray-900">
+                      {numero(maquina.valorFicha) > 0
+                        ? numero(maquina.valorFicha).toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          })
+                        : "-"}
+                    </p>
+                  </div>
+                </div>
+
+                {maquina.localizacao && (
+                  <p className="mt-4 rounded-lg bg-white/80 p-3 text-sm text-gray-700">
+                    📍 {maquina.localizacao}
+                  </p>
+                )}
+
+                <div className="mt-auto flex flex-wrap justify-end gap-2 pt-4">
+                  <button
+                    type="button"
+                    className="btn-secondary text-sm"
+                    onClick={() => navigate(`/maquinas/${maquina.id}`)}
+                  >
+                    Ver histórico
+                  </button>
+                  {ehAdmin && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary text-sm text-red-600!"
+                        onClick={() => {
+                          setDeleteId(maquina.id);
+                          setMaquinaParaDeletar(maquina);
+                        }}
+                      >
+                        {maquina.ativo === false ? "Excluir de vez" : "Desativar"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary text-sm"
+                        onClick={() => navigate(`/maquinas/${maquina.id}/editar`)}
+                      >
+                        Editar
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        {itensFiltrados.length === 0 && (
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-gray-600">
+            Nenhuma máquina encontrada com estes filtros.{" "}
+            {filtrosAtivos && (
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="font-semibold text-orange-700 hover:underline"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
+
+        {totalPaginas > 1 && (
+          <nav
+            className="mt-6 flex items-center justify-center gap-3"
+            aria-label="Páginas de máquinas"
+          >
+            <button
+              type="button"
+              className="btn-secondary text-sm"
+              disabled={paginaAtual <= 1}
+              onClick={() => setPagina(paginaAtual - 1)}
+            >
+              ← Anterior
+            </button>
+            <span className="text-sm text-gray-700">
+              Página <strong>{paginaAtual}</strong> de {totalPaginas}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary text-sm"
+              disabled={paginaAtual >= totalPaginas}
+              onClick={() => setPagina(paginaAtual + 1)}
+            >
+              Próxima →
+            </button>
+          </nav>
+        )}
+      </main>
 
       <Footer />
 
@@ -325,16 +642,14 @@ export function Maquinas() {
           setMaquinaParaDeletar(null);
         }}
         onConfirm={handleDelete}
-        title={
-          maquinaParaDeletar?.ativo
-            ? "Desativar Máquina"
-            : "Excluir Permanentemente"
-        }
+        title={maquinaParaDeletar?.ativo !== false ? "Desativar máquina" : "Excluir de vez"}
         message={
-          maquinaParaDeletar?.ativo
-            ? "🛡️ A máquina será DESATIVADA e não aparecerá mais nas listagens ativas. Os dados serão preservados e você poderá reativá-la editando-a. Para excluir permanentemente, clique em excluir novamente."
-            : "⚠️ ATENÇÃO: Esta ação é PERMANENTE e IRREVERSÍVEL! A máquina e todo seu histórico serão deletados do banco de dados. Tem certeza absoluta?"
+          maquinaParaDeletar?.ativo !== false
+            ? `"${maquinaParaDeletar?.nome}" sai das listas, mas o histórico fica guardado. Dá para reativar editando a máquina.`
+            : `"${maquinaParaDeletar?.nome}" e todo o histórico dela serão apagados. Isso não pode ser desfeito.`
         }
+        confirmText={maquinaParaDeletar?.ativo !== false ? "Desativar" : "Excluir de vez"}
+        type={maquinaParaDeletar?.ativo !== false ? "primary" : "danger"}
       />
     </div>
   );

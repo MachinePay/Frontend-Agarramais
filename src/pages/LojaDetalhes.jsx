@@ -1,14 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, Badge, AlertBox } from "../components/UIComponents";
 import { PageLoader, EmptyState } from "../components/Loading";
+import { useAuth } from "../contexts/AuthContext";
+import { HistoricoMovimentacoesMaquina } from "../components/HistoricoMovimentacoesMaquina";
 
 export function LojaDetalhes() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
   const [loja, setLoja] = useState(null);
   const [maquinas, setMaquinas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,8 +20,8 @@ export function LojaDetalhes() {
   const [maquinaSelecionada, setMaquinaSelecionada] = useState(null);
   const [movimentacoes, setMovimentacoes] = useState([]);
   const [loadingMovimentacoes, setLoadingMovimentacoes] = useState(false);
-  const [dataInicio, setDataInicio] = useState("");
-  const [dataFim, setDataFim] = useState("");
+  const [produtos, setProdutos] = useState([]);
+  const historicoRef = useRef(null);
 
   useEffect(() => {
     carregarDados();
@@ -84,6 +88,7 @@ export function LojaDetalhes() {
 
       setLoja(lojaRes.data);
       setMaquinas(maquinasEnriquecidas);
+      setProdutos(produtos || []);
     } catch (error) {
       setError(
         "Erro ao carregar dados: " +
@@ -99,7 +104,6 @@ export function LojaDetalhes() {
       setLoadingMovimentacoes(true);
       const movRes = await api.get(`/movimentacoes?maquinaId=${maquinaId}`);
       setMovimentacoes(movRes.data || []);
-      console.log("Movimentações recebidas:", movRes.data);
     } catch (error) {
       console.error("Erro ao carregar movimentações:", error);
       setMovimentacoes([]);
@@ -115,6 +119,10 @@ export function LojaDetalhes() {
     } else {
       setMaquinaSelecionada(maquina);
       carregarMovimentacoes(maquina.id);
+      // Leva direto para o histórico, que fica abaixo da lista de máquinas
+      setTimeout(() => {
+        historicoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
     }
   };
 
@@ -154,10 +162,14 @@ export function LojaDetalhes() {
           title={loja.nome}
           subtitle="Detalhes da loja e suas máquinas"
           icon="🏪"
-          action={{
-            label: "Editar Loja",
-            onClick: () => navigate(`/lojas/${id}/editar`),
-          }}
+          action={
+            ehAdmin
+              ? {
+                  label: "Editar Loja",
+                  onClick: () => navigate(`/lojas/${id}/editar`),
+                }
+              : undefined
+          }
         />
 
         {/* Informações da Loja */}
@@ -289,12 +301,14 @@ export function LojaDetalhes() {
               </svg>
               Máquinas da Loja ({maquinas.length})
             </h3>
-            <button
-              onClick={() => navigate("/maquinas/nova")}
-              className="btn-primary text-sm"
-            >
-              + Nova Máquina
-            </button>
+            {ehAdmin && (
+              <button
+                onClick={() => navigate("/maquinas/nova")}
+                className="btn-primary text-sm"
+              >
+                + Nova Máquina
+              </button>
+            )}
           </div>
 
           {maquinas.length > 0 ? (
@@ -336,6 +350,7 @@ export function LojaDetalhes() {
                           <Badge variant={maquina.ativo ? "success" : "danger"}>
                             {maquina.ativo ? "Ativa" : "Inativa"}
                           </Badge>
+                          {ehAdmin && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -346,6 +361,7 @@ export function LojaDetalhes() {
                           >
                             ✏️
                           </button>
+                          )}
                         </div>
                       </div>
 
@@ -416,146 +432,17 @@ export function LojaDetalhes() {
                 })}
               </div>
 
-              {/* Histórico de Movimentações */}
+              {/* Histórico de Movimentações (mesmo do Dashboard) */}
               {maquinaSelecionada && (
-                <div className="card mt-6">
-                  <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-                    <span className="text-2xl">🔄</span>
-                    Histórico de Movimentações - {maquinaSelecionada.nome}
-                  </h3>
-
-                  {/* Filtros de Data */}
-                  <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          📅 Data Inicial
-                        </label>
-                        <input
-                          type="date"
-                          value={dataInicio}
-                          onChange={(e) => setDataInicio(e.target.value)}
-                          className="input-field w-full"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          📅 Data Final
-                        </label>
-                        <input
-                          type="date"
-                          value={dataFim}
-                          onChange={(e) => setDataFim(e.target.value)}
-                          className="input-field w-full"
-                        />
-                      </div>
-                    </div>
-                    {(dataInicio || dataFim) && (
-                      <button
-                        onClick={() => {
-                          setDataInicio("");
-                          setDataFim("");
-                        }}
-                        className="mt-2 text-sm text-primary hover:text-primary-dark flex items-center gap-1"
-                      >
-                        ✕ Limpar filtros
-                      </button>
-                    )}
-                  </div>
-
-                  {loadingMovimentacoes ? (
-                    <div className="text-center py-8">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-                      <p className="text-gray-600 mt-4">
-                        Carregando movimentações...
-                      </p>
-                    </div>
-                  ) : movimentacoes.length > 0 ? (
-                    <div className="space-y-3 max-h-96 overflow-y-auto">
-                      {movimentacoes
-                        .filter((mov) => {
-                          const movData = new Date(mov.createdAt);
-                          const inicio = dataInicio
-                            ? new Date(dataInicio)
-                            : null;
-                          const fim = dataFim
-                            ? new Date(dataFim + "T23:59:59")
-                            : null;
-
-                          if (inicio && movData < inicio) return false;
-                          if (fim && movData > fim) return false;
-                          return true;
-                        })
-                        .map((mov) => (
-                          <div
-                            key={mov.id}
-                            className="p-4 border border-gray-200 rounded-lg bg-white hover:bg-gray-50"
-                          >
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-sm text-gray-600">
-                                {new Date(
-                                  mov.dataColeta || mov.createdAt,
-                                ).toLocaleDateString("pt-BR")}{" "}
-                                às{" "}
-                                {new Date(
-                                  mov.dataColeta || mov.createdAt,
-                                ).toLocaleTimeString("pt-BR")}
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-5 gap-4 mt-3 text-sm">
-                              <div>
-                                <p className="text-gray-600">Total Pré</p>
-                                <p className="font-semibold">
-                                  {mov.totalPre || 0}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-gray-600">Saíram</p>
-                                <p className="font-semibold text-red-600">
-                                  {mov.sairam || 0}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-gray-600">Abastecidas</p>
-                                <p className="font-semibold text-green-600">
-                                  {mov.abastecidas || 0}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-gray-600 flex items-center gap-1">
-                                  <span>📦</span> Total Atual
-                                </p>
-                                <p className="font-semibold text-purple-600">
-                                  {(mov.totalPre || 0) +
-                                    (mov.abastecidas || 0) -
-                                    (mov.sairam || 0)}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-gray-600 flex items-center gap-1">
-                                  <span>🎫</span> Fichas
-                                </p>
-                                <p className="font-semibold text-blue-600">
-                                  {mov.fichas || 0}
-                                </p>
-                              </div>
-                            </div>
-                            {mov.observacoes && (
-                              <p className="text-sm text-gray-600 mt-3 italic">
-                                💬 {mov.observacoes}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12">
-                      <p className="text-6xl mb-4">📭</p>
-                      <p className="text-gray-600">
-                        Nenhuma movimentação registrada para esta máquina
-                      </p>
-                    </div>
-                  )}
+                <div ref={historicoRef} className="card mt-6 scroll-mt-4">
+                  <HistoricoMovimentacoesMaquina
+                    key={maquinaSelecionada.id}
+                    titulo={`Histórico de Movimentações - ${maquinaSelecionada.nome}`}
+                    movimentacoes={movimentacoes}
+                    loading={loadingMovimentacoes}
+                    produtos={produtos}
+                    onSalvo={() => carregarMovimentacoes(maquinaSelecionada.id)}
+                  />
                 </div>
               )}
             </>
@@ -564,10 +451,11 @@ export function LojaDetalhes() {
               icon="🎰"
               title="Nenhuma máquina cadastrada"
               message="Esta loja ainda não possui máquinas cadastradas. Adicione a primeira máquina!"
-              action={{
-                label: "Nova Máquina",
-                onClick: () => navigate("/maquinas/nova"),
-              }}
+              action={
+                ehAdmin
+                  ? { label: "Nova Máquina", onClick: () => navigate("/maquinas/nova") }
+                  : undefined
+              }
             />
           )}
         </div>
