@@ -6,6 +6,7 @@ import { PageHeader } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import { useAuth } from "../contexts/AuthContext";
 import { ehGestao } from "../utils/cargos";
+import Swal from "sweetalert2";
 
 const toNumber = (value) => Number(value || 0);
 
@@ -466,11 +467,21 @@ export function ProdutosAComprar() {
   };
 
   const excluirPendente = useCallback(async (pendingId) => {
+    const resposta = await Swal.fire({
+      icon: "warning",
+      title: "Descartar esta lista?",
+      text: "Ela sai de Aguardando entrega e nada entra no estoque. Não dá para desfazer.",
+      showCancelButton: true,
+      confirmButtonText: "Descartar",
+      cancelButtonText: "Voltar",
+      confirmButtonColor: "#dc2626",
+    });
+    if (!resposta.isConfirmed) return;
     try {
       await api.delete(`/lista-compras-pendentes/${pendingId}`);
       setPendentes((prev) => prev.filter((p) => p.id !== pendingId));
     } catch (err) {
-      console.error("Erro ao excluir pendente:", err);
+      setErroConfirmar(getApiErrorMessage(err, "Erro ao descartar a lista."));
     }
   }, []);
 
@@ -478,6 +489,21 @@ export function ProdutosAComprar() {
     async (pendingId) => {
       const pendente = pendentes.find((p) => p.id === pendingId);
       if (!pendente) return;
+      const unidades = pendente.lojas.reduce(
+        (acc, l) => acc + l.produtos.reduce((s, p) => s + p.quantidade, 0),
+        0,
+      );
+      const nomesLojas = pendente.lojas.map((l) => l.lojaNome).join(", ");
+      const resposta = await Swal.fire({
+        icon: "question",
+        title: "Confirmar a entrega?",
+        text: `Vai dar entrada de ${unidades} unidades no estoque de: ${nomesLojas}.`,
+        showCancelButton: true,
+        confirmButtonText: "Confirmar entrega",
+        cancelButtonText: "Voltar",
+        confirmButtonColor: "#16a34a",
+      });
+      if (!resposta.isConfirmed) return;
       setConfirmandoPendente(pendingId);
       setErroConfirmar("");
       try {
@@ -561,7 +587,12 @@ export function ProdutosAComprar() {
         });
         setPendentes((prev) => [normalizarPendente(res.data), ...prev]);
       } catch (err) {
-        console.error("Erro ao salvar pendente:", err);
+        setErro(
+          getApiErrorMessage(
+            err,
+            "A lista foi impressa, mas não ficou salva em Aguardando entrega.",
+          ) + " Confira antes de abastecer.",
+        );
       }
     }
 
@@ -657,6 +688,19 @@ export function ProdutosAComprar() {
   if (loadingInicial || carregandoPendentes) return <PageLoader />;
 
   const algumCarregando = carregandoLoja.size > 0;
+  const lojasComItens = listaPorLoja.filter(({ produtos: ps }) => ps.length > 0);
+  const etapa =
+    lojasSelecionadas.size === 0 ? 1 : algumCarregando ? 2 : totalGeral > 0 ? 3 : 2;
+  const etapas = [
+    { n: 1, titulo: "Escolha as lojas", curto: "Lojas" },
+    { n: 2, titulo: "Ajuste o que levar", curto: "Ajustar" },
+    { n: 3, titulo: "Imprima e abasteça", curto: "Imprimir" },
+  ];
+
+  const campoQtd =
+    "w-16 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-center text-base font-bold tabular-nums text-gray-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200";
+  const botaoPasso =
+    "flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 bg-white text-lg font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40";
 
   return (
     <>
@@ -677,33 +721,86 @@ export function ProdutosAComprar() {
           <Navbar />
         </div>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print-area">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 print-area">
           <div className="no-print">
             <PageHeader
-              title="Produtos a Comprar"
-              subtitle="Selecione as lojas e imprima a lista de reposição"
+              title="Lista de compra"
+              subtitle="Escolha as lojas, ajuste o que levar e imprima. Depois de abastecer, confirme a entrega."
               icon="🛒"
             />
 
+            {/* Etapas */}
+            <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Etapas">
+              {etapas.map(({ n, titulo, curto }) => {
+                const feita = etapa > n;
+                const atual = etapa === n;
+                return (
+                  <li
+                    key={n}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-2 text-sm sm:gap-2 sm:px-3 ${
+                      atual
+                        ? "border-amber-400 bg-amber-50 font-semibold text-amber-900"
+                        : feita
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : "border-gray-200 bg-white text-gray-500"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        atual
+                          ? "bg-amber-500 text-white"
+                          : feita
+                            ? "bg-emerald-500 text-white"
+                            : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {feita ? "✓" : n}
+                    </span>
+                    <span className="truncate sm:hidden">{curto}</span>
+                    <span className="hidden truncate sm:inline">{titulo}</span>
+                  </li>
+                );
+              })}
+            </ol>
+
             {erro && (
-              <div className="mb-6 p-4 rounded-xl border border-red-300 bg-red-50 text-red-800 font-medium">
-                {erro}
+              <div
+                role="alert"
+                className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-4 font-medium text-red-800"
+              >
+                <span>{erro}</span>
+                <button
+                  type="button"
+                  onClick={() => setErro("")}
+                  className="text-red-500 hover:text-red-700"
+                  aria-label="Fechar aviso"
+                >
+                  ✕
+                </button>
               </div>
             )}
 
-
-            {/* ── Pendentes ── */}
+            {/* ── Aguardando entrega (pendentes) ── */}
             {pendentes.length > 0 && (
-              <section className="mb-6">
-                <h2 className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
-                  ⏳ Pendentes
-                  <span className="bg-orange-100 text-orange-700 border border-orange-300 rounded-full px-2 py-0.5 text-sm font-semibold">
-                    {pendentes.length}
-                  </span>
-                </h2>
+              <section className="mb-8">
+                <div className="mb-3">
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+                    🚚 Aguardando entrega
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-800">
+                      {pendentes.length}
+                    </span>
+                  </h2>
+                  <p className="text-sm text-gray-600">
+                    Listas já impressas. Quando os produtos chegarem na loja,
+                    confirme a entrega para dar entrada no estoque.
+                  </p>
+                </div>
 
                 {erroConfirmar && (
-                  <div className="mb-3 p-3 rounded-xl border border-red-300 bg-red-50 text-red-800 text-sm font-medium">
+                  <div
+                    role="alert"
+                    className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-800"
+                  >
                     {erroConfirmar}
                   </div>
                 )}
@@ -717,137 +814,111 @@ export function ProdutosAComprar() {
                     );
                     const isConfirmando = confirmandoPendente === pendente.id;
                     return (
-                      <div
+                      <article
                         key={pendente.id}
-                        className="card border-2 border-orange-200 bg-orange-50/30"
+                        className="rounded-lg border border-amber-300 bg-white shadow-sm"
                       >
-                        {/* Header do pendente */}
-                        <div className="flex items-center justify-between mb-4">
+                        <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border-b border-amber-200 bg-amber-50 px-4 py-3">
                           <div>
-                            <p className="text-xs text-gray-500">
-                              {new Date(pendente.criadoEm).toLocaleString(
-                                "pt-BR",
-                              )}
+                            <p className="font-semibold text-gray-900">
+                              {pendente.lojas.map((l) => l.lojaNome).join(" · ")}
                             </p>
-                            <p className="text-sm font-semibold text-gray-700">
-                              {pendente.lojas.length}{" "}
-                              {pendente.lojas.length === 1 ? "loja" : "lojas"} ·{" "}
-                              {totalPendente} unidades
+                            <p className="text-xs text-gray-600">
+                              Impressa em{" "}
+                              {new Date(pendente.criadoEm).toLocaleString("pt-BR", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}{" "}
+                              · {totalPendente} unidades
                             </p>
                           </div>
-                          <button
-                            onClick={() => excluirPendente(pendente.id)}
-                            disabled={isConfirmando}
-                            className="text-sm text-gray-400 hover:text-red-600 transition-colors disabled:opacity-50"
-                          >
-                            Descartar
-                          </button>
-                        </div>
+                        </header>
 
-                        {/* Lojas e produtos */}
-                        <div className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-4 p-4">
                           {pendente.lojas.map((loja) => (
                             <div key={loja.lojaId}>
-                              <p className="font-semibold text-gray-800 mb-2">
-                                🏪 {loja.lojaNome}
-                              </p>
-                              <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-                                <table className="w-full text-sm">
-                                  <thead className="bg-gray-50 border-b border-gray-200">
-                                    <tr>
-                                      <th className="text-left px-4 py-2 font-semibold text-gray-700">
-                                        Produto
-                                      </th>
-                                      <th className="text-center px-4 py-2 font-semibold text-blue-700">
-                                        Qtd
-                                      </th>
-                                      <th className="px-4 py-2 w-10" />
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {loja.produtos.map((prod, idx) => (
-                                      <tr
-                                        key={prod.key}
-                                        className={
-                                          idx % 2 === 0
-                                            ? "bg-white"
-                                            : "bg-gray-50"
+                              {pendente.lojas.length > 1 && (
+                                <p className="mb-2 text-sm font-semibold text-gray-800">
+                                  🏪 {loja.lojaNome}
+                                </p>
+                              )}
+                              <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+                                {loja.produtos.map((prod) => (
+                                  <li
+                                    key={prod.key}
+                                    className="flex items-center gap-3 px-3 py-2"
+                                  >
+                                    <span className="text-lg" aria-hidden>
+                                      {prod.produtoEmoji}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-medium leading-tight text-gray-900">
+                                        {prod.produtoNome}
+                                      </p>
+                                      {prod.produtoCodigo &&
+                                        prod.produtoCodigo !== prod.produtoNome && (
+                                          <p className="text-xs text-gray-500">
+                                            {prod.produtoCodigo}
+                                          </p>
+                                        )}
+                                    </div>
+                                    {podeEditarListas ? (
+                                      <input
+                                        key={`${prod.key}-${prod.quantidade}`}
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="1"
+                                        defaultValue={prod.quantidade}
+                                        disabled={isConfirmando}
+                                        onKeyDown={(e) =>
+                                          e.key === "Enter" && e.currentTarget.blur()
                                         }
+                                        onBlur={(e) => {
+                                          const q = parseInt(e.target.value, 10);
+                                          if (!(q > 0)) {
+                                            e.target.value = prod.quantidade;
+                                            return;
+                                          }
+                                          if (q !== prod.quantidade)
+                                            atualizarQuantidadePendente(
+                                              pendente.id,
+                                              loja.lojaId,
+                                              prod.key,
+                                              q,
+                                            );
+                                        }}
+                                        className={campoQtd}
+                                        aria-label={`Quantidade de ${prod.produtoNome}`}
+                                      />
+                                    ) : (
+                                      <span className="w-16 text-center text-base font-bold tabular-nums">
+                                        {prod.quantidade}
+                                      </span>
+                                    )}
+                                    <span className="text-xs text-gray-500">un.</span>
+                                    {podeEditarListas && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          removerProdutoPendente(
+                                            pendente.id,
+                                            loja.lojaId,
+                                            prod.key,
+                                          )
+                                        }
+                                        disabled={isConfirmando}
+                                        className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                        aria-label={`Tirar ${prod.produtoNome} da lista`}
+                                        title="Tirar da lista"
                                       >
-                                        <td className="px-4 py-2">
-                                          <div className="flex items-center gap-2">
-                                            <span>{prod.produtoEmoji}</span>
-                                            <div>
-                                              <p className="font-medium text-gray-900">
-                                                {prod.produtoNome}
-                                              </p>
-                                              {prod.produtoCodigo && (
-                                                <p className="text-xs text-gray-400">
-                                                  Cód: {prod.produtoCodigo}
-                                                </p>
-                                              )}
-                                            </div>
-                                          </div>
-                                        </td>
-                                        <td className="px-4 py-2 text-center font-bold text-blue-700 text-base">
-                                          {podeEditarListas ? (
-                                            <input
-                                              key={`${prod.key}-${prod.quantidade}`}
-                                              type="number"
-                                              inputMode="numeric"
-                                              min="1"
-                                              defaultValue={prod.quantidade}
-                                              disabled={isConfirmando}
-                                              onKeyDown={(e) =>
-                                                e.key === "Enter" &&
-                                                e.currentTarget.blur()
-                                              }
-                                              onBlur={(e) => {
-                                                const q = parseInt(
-                                                  e.target.value,
-                                                  10,
-                                                );
-                                                if (!(q > 0)) {
-                                                  e.target.value =
-                                                    prod.quantidade;
-                                                  return;
-                                                }
-                                                if (q !== prod.quantidade)
-                                                  atualizarQuantidadePendente(
-                                                    pendente.id,
-                                                    loja.lojaId,
-                                                    prod.key,
-                                                    q,
-                                                  );
-                                              }}
-                                              className="w-20 rounded-lg border border-blue-200 px-2 py-1 text-center font-bold text-blue-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                                              title="Corrigir quantidade"
-                                            />
-                                          ) : (
-                                            prod.quantidade
-                                          )}
-                                        </td>
-                                        <td className="px-4 py-2 text-center">
-                                          <button
-                                            onClick={() =>
-                                              removerProdutoPendente(
-                                                pendente.id,
-                                                loja.lojaId,
-                                                prod.key,
-                                              )
-                                            }
-                                            disabled={isConfirmando}
-                                            className="text-gray-400 hover:text-red-600 transition-colors disabled:opacity-50"
-                                            title="Remover produto"
-                                          >
-                                            ✕
-                                          </button>
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
+                                        ✕
+                                      </button>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
                               {podeEditarListas &&
                                 (() => {
                                   const chave = `${pendente.id}-${loja.lojaId}`;
@@ -861,61 +932,54 @@ export function ProdutosAComprar() {
                                       },
                                     }));
                                   return (
-                                    <div className="mt-2 flex flex-col sm:flex-row gap-2">
+                                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                                       <select
                                         value={escolha.produtoId || ""}
-                                        onChange={(e) =>
-                                          mudar("produtoId", e.target.value)
-                                        }
+                                        onChange={(e) => mudar("produtoId", e.target.value)}
                                         disabled={isConfirmando}
-                                        className="w-full min-w-0 sm:flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                                        className="w-full min-w-0 rounded-md border border-dashed border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 sm:flex-1"
                                         aria-label="Produto para adicionar"
                                       >
-                                        <option value="">
-                                          + Adicionar produto...
-                                        </option>
+                                        <option value="">+ Adicionar outro produto…</option>
                                         {produtos.map((p) => (
                                           <option key={p.id} value={p.id}>
                                             {p.emoji || "📦"} {p.nome}
                                           </option>
                                         ))}
                                       </select>
-                                      <input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min="1"
-                                        placeholder="Qtd"
-                                        value={escolha.quantidade || ""}
-                                        onChange={(e) =>
-                                          mudar("quantidade", e.target.value)
-                                        }
-                                        onKeyDown={(e) =>
-                                          e.key === "Enter" &&
-                                          adicionarProdutoPendente(
-                                            pendente.id,
-                                            loja,
-                                          )
-                                        }
-                                        disabled={isConfirmando}
-                                        className="w-full sm:w-24 rounded-lg border border-gray-300 px-3 py-2 text-center text-sm"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          adicionarProdutoPendente(
-                                            pendente.id,
-                                            loja,
-                                          )
-                                        }
-                                        disabled={
-                                          isConfirmando ||
-                                          !escolha.produtoId ||
-                                          !(parseInt(escolha.quantidade, 10) > 0)
-                                        }
-                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
-                                      >
-                                        Adicionar
-                                      </button>
+                                      {escolha.produtoId && (
+                                        <>
+                                          <input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min="1"
+                                            placeholder="Qtd"
+                                            autoFocus
+                                            value={escolha.quantidade || ""}
+                                            onChange={(e) => mudar("quantidade", e.target.value)}
+                                            onKeyDown={(e) =>
+                                              e.key === "Enter" &&
+                                              adicionarProdutoPendente(pendente.id, loja)
+                                            }
+                                            disabled={isConfirmando}
+                                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-center text-sm sm:w-24"
+                                            aria-label="Quantidade a adicionar"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              adicionarProdutoPendente(pendente.id, loja)
+                                            }
+                                            disabled={
+                                              isConfirmando ||
+                                              !(parseInt(escolha.quantidade, 10) > 0)
+                                            }
+                                            className="btn-secondary text-sm"
+                                          >
+                                            Adicionar
+                                          </button>
+                                        </>
+                                      )}
                                     </div>
                                   );
                                 })()}
@@ -923,68 +987,84 @@ export function ProdutosAComprar() {
                           ))}
                         </div>
 
-                        {/* Ações */}
-                        <div className="flex justify-end mt-4">
+                        <footer className="flex flex-col-reverse gap-2 border-t border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                           <button
+                            type="button"
+                            onClick={() => excluirPendente(pendente.id)}
+                            disabled={isConfirmando}
+                            className="text-sm font-medium text-gray-500 hover:text-red-600 disabled:opacity-50"
+                          >
+                            Descartar lista
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => confirmarPendente(pendente.id)}
                             disabled={isConfirmando}
-                            className="btn-primary flex items-center gap-2 disabled:opacity-60"
+                            className="btn-success"
                           >
-                            {isConfirmando ? (
-                              <>
-                                <span className="animate-spin">⏳</span>
-                                Confirmando...
-                              </>
-                            ) : (
-                              <>✓ Confirmar Movimentação</>
-                            )}
+                            {isConfirmando
+                              ? "Confirmando…"
+                              : `✓ Confirmar entrega · ${totalPendente} un.`}
                           </button>
-                        </div>
-                      </div>
+                        </footer>
+                      </article>
                     );
                   })}
                 </div>
               </section>
             )}
 
-          <>
-            {/* ── Seleção de lojas ── */}
+            {/* ── 1. Lojas ── */}
             <section className="card mb-6">
-              <div className="flex items-center justify-between mb-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-gray-900">
-                  Selecione as lojas
+                  1. Para quais lojas?
+                  {lojasSelecionadas.size > 0 && (
+                    <span className="ml-2 text-sm font-medium text-gray-500">
+                      {lojasSelecionadas.size}{" "}
+                      {lojasSelecionadas.size === 1 ? "selecionada" : "selecionadas"}
+                    </span>
+                  )}
                 </h2>
                 {lojasSelecionadas.size > 0 && (
                   <button
+                    type="button"
                     onClick={() => setLojasSelecionadas(new Set())}
-                    className="text-sm text-gray-500 hover:text-red-600 transition-colors"
+                    className="text-sm font-medium text-gray-500 hover:text-red-600"
                   >
                     Limpar seleção
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {lojas.map((loja) => {
                   const selecionada = lojasSelecionadas.has(String(loja.id));
                   const carregando = carregandoLoja.has(String(loja.id));
                   return (
                     <label
                       key={loja.id}
-                      className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all select-none ${selecionada ? "bg-primary/10 border-primary shadow-sm" : "bg-white border-gray-200 hover:border-gray-300"}`}
+                      className={`flex cursor-pointer select-none items-center gap-3 rounded-lg border-2 px-3 py-2.5 transition-colors ${
+                        selecionada
+                          ? "border-amber-500 bg-amber-50"
+                          : "border-gray-200 bg-white hover:border-amber-300"
+                      }`}
                     >
                       <input
                         type="checkbox"
-                        className="w-5 h-5 accent-primary"
+                        className="h-5 w-5 accent-amber-600"
                         checked={selecionada}
                         onChange={() => toggleLoja(loja.id)}
                       />
-                      <span className="font-medium text-gray-900 flex-1">
+                      <span
+                        className={`flex-1 ${selecionada ? "font-semibold text-gray-900" : "font-medium text-gray-700"}`}
+                      >
                         {loja.nome}
                       </span>
                       {carregando && (
-                        <span className="text-xs text-gray-400 animate-pulse">
-                          Carregando...
-                        </span>
+                        <span
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-amber-500 border-t-transparent"
+                          aria-label="Carregando"
+                        />
                       )}
                     </label>
                   );
@@ -993,179 +1073,251 @@ export function ProdutosAComprar() {
             </section>
 
             {lojasSelecionadas.size === 0 && (
-              <section className="card text-center py-14">
-                <div className="text-5xl mb-3">🏪</div>
-                <h2 className="text-xl font-bold text-gray-900 mb-1">
-                  Escolha ao menos uma loja
+              <section className="card py-12 text-center">
+                <div className="mb-3 text-5xl">🏪</div>
+                <h2 className="mb-1 text-xl font-bold text-gray-900">
+                  Marque uma ou mais lojas acima
                 </h2>
                 <p className="text-gray-600">
-                  A lista de reposição será calculada automaticamente.
+                  O sistema calcula sozinho o que falta para o estoque mínimo e
+                  para encher as máquinas.
                 </p>
               </section>
             )}
 
-            {lojasSelecionadas.size > 0 && !algumCarregando && (
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-                <div className="flex flex-wrap gap-3">
-                  <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2 text-center">
-                    <p className="text-xs text-red-600 font-medium">Lojas</p>
-                    <p className="text-2xl font-bold text-red-700">
-                      {listaPorLoja.length}
-                    </p>
-                  </div>
-                  <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-2 text-center">
-                    <p className="text-xs text-orange-600 font-medium">
-                      Total a levar
-                    </p>
-                    <p className="text-2xl font-bold text-orange-700">
-                      {totalGeral}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={handlePrint}
-                  className="btn-primary flex items-center gap-2"
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
-                    />
-                  </svg>
-                  Imprimir lista
-                </button>
+            {algumCarregando && lojasSelecionadas.size > 0 && (
+              <div className="card mb-6 py-10 text-center">
+                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-amber-500 border-t-transparent" />
+                <p className="text-gray-600">
+                  Calculando o que falta nas lojas e máquinas…
+                </p>
               </div>
             )}
 
-            {algumCarregando && lojasSelecionadas.size > 0 && (
-              <div className="card text-center py-10 mb-6">
-                <div className="text-4xl mb-3 animate-pulse">📦</div>
-                <p className="text-gray-600">Carregando estoque das lojas...</p>
-              </div>
+            {!algumCarregando && listaPorLoja.length > 0 && (
+              <h2 className="mb-3 text-lg font-bold text-gray-900">
+                2. Confira o que levar
+                <span className="ml-2 text-sm font-normal text-gray-500">
+                  a sugestão já vem preenchida; mude só o que precisar
+                </span>
+              </h2>
             )}
-          </>
           </div>
 
-          <>
-          {/* ── Lista por loja (tela) ── */}
+          {/* ── 2. Lista por loja (tela) ── */}
           {!algumCarregando &&
-            listaPorLoja.map(({ loja, produtos: ps }) => (
-              <section key={loja.id} className="card mb-6 no-print">
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    🏪 {loja.nome}
-                  </h2>
-                  <span className="badge bg-red-100 text-red-700 border-red-300">
-                    {ps.reduce((s, p) => s + p.quantidadeLevar, 0)} unidades
-                  </span>
-                </div>
+            listaPorLoja.map(({ loja, produtos: ps }) => {
+              const unidades = ps.reduce((s, p) => s + p.quantidadeLevar, 0);
+              return (
+                <section key={loja.id} className="card no-print mb-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xl font-bold text-gray-900">🏪 {loja.nome}</h3>
+                    <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">
+                      {ps.length} {ps.length === 1 ? "produto" : "produtos"} · {unidades} un.
+                    </span>
+                  </div>
 
-                {ps.length === 0 ? (
-                  <div className="text-center py-10">
-                    <p className="text-4xl mb-2">✅</p>
-                    <p className="text-gray-600 font-medium">
-                      Nenhuma compra necessária.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto rounded-xl border border-gray-200">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 border-b border-gray-200">
-                        <tr>
-                          <th className="text-left px-4 py-3 font-semibold text-gray-700">
-                            Produto
-                          </th>
-                          <th className="text-center px-4 py-3 font-semibold text-gray-700">
-                            Atual
-                          </th>
-                          <th className="text-center px-4 py-3 font-semibold text-gray-700">
-                            Mín.
-                          </th>
-                          <th className="text-center px-4 py-3 font-semibold text-orange-600">
-                            Falta cap.
-                          </th>
-                          <th className="text-center px-4 py-3 font-semibold text-red-700">
-                            Comprar
-                          </th>
-                          <th className="text-center px-4 py-3 font-semibold text-blue-700">
-                            Levar
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ps.map((item, idx) => (
-                          <tr
-                            key={item.key}
-                            className={
-                              idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                            }
-                          >
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <span>{item.produto.emoji || "📦"}</span>
-                                <div>
-                                  <p className="font-semibold text-gray-900">
-                                    {item.produto.nome}
-                                  </p>
-                                  {item.produto.codigo && (
-                                    <p className="text-xs text-gray-400">
-                                      Cód: {item.produto.codigo}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-center text-gray-700">
-                              {item.quantidadeAtual}
-                            </td>
-                            <td className="px-4 py-3 text-center text-gray-700">
-                              {item.estoqueMinimo}
-                            </td>
-                            <td className="px-4 py-3 text-center font-semibold text-orange-600">
-                              {item.faltaCapacidade > 0
-                                ? item.faltaCapacidade
-                                : "—"}
-                              {item.faltaCapacidadeMachinePay > 0 && (
-                                <div className="text-[11px] font-normal text-purple-600 mt-0.5">
-                                  💳 {item.faltaCapacidadeMachinePay} via Machine Pay/CompactPay
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-center font-extrabold text-red-700 text-lg">
-                              {item.quantidadeComprar}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <input
-                                type="number"
-                                min="0"
-                                value={item.quantidadeLevar}
-                                onChange={(e) =>
-                                  handleQuantidadeLevarChange(
-                                    loja.id,
-                                    item.key,
-                                    e.target.value,
-                                  )
-                                }
-                                className="w-24 rounded-lg border border-blue-200 px-3 py-2 text-center font-semibold text-blue-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                              />
-                            </td>
+                  {ps.length === 0 ? (
+                    <div className="rounded-lg bg-emerald-50 py-8 text-center">
+                      <p className="mb-1 text-3xl">✅</p>
+                      <p className="font-medium text-emerald-800">
+                        Tudo em dia: nada para levar para esta loja.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-lg border border-gray-200">
+                      <table className="w-full text-sm">
+                        <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+                          <tr>
+                            <th scope="col" className="px-4 py-3 text-left font-semibold">
+                              Produto
+                            </th>
+                            <th
+                              scope="col"
+                              className="px-4 py-3 text-left font-semibold"
+                              title="Quantidade no estoque da loja e o mínimo definido"
+                            >
+                              Na loja / mínimo
+                            </th>
+                            <th
+                              scope="col"
+                              className="px-4 py-3 text-center font-semibold"
+                              title="Quanto falta para encher as máquinas da loja"
+                            >
+                              Para encher máquinas
+                            </th>
+                            <th
+                              scope="col"
+                              className="px-4 py-3 text-center font-semibold"
+                              title="Falta para o mínimo + falta para encher as máquinas"
+                            >
+                              Sugerido
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-center font-semibold text-amber-800">
+                              Levar
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            ))}
-          </>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {ps.map((item) => {
+                            const nivel =
+                              item.estoqueMinimo > 0
+                                ? Math.min(100, (item.quantidadeAtual / item.estoqueMinimo) * 100)
+                                : 100;
+                            const zerado = item.quantidadeAtual === 0;
+                            const alterado = item.quantidadeLevar !== item.quantidadeComprar;
+                            return (
+                              <tr key={item.key} className={zerado ? "bg-red-50/50" : "bg-white"}>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-lg" aria-hidden>
+                                      {item.produto.emoji || "📦"}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-gray-900">
+                                        {item.produto.nome}
+                                      </p>
+                                      {item.produto.codigo &&
+                                        item.produto.codigo !== item.produto.nome && (
+                                          <p className="text-xs text-gray-500">
+                                            {item.produto.codigo}
+                                          </p>
+                                        )}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold tabular-nums text-gray-900">
+                                      {item.quantidadeAtual}
+                                    </span>
+                                    <span className="text-gray-400">/ {item.estoqueMinimo}</span>
+                                    {zerado && (
+                                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                                        zerado
+                                      </span>
+                                    )}
+                                  </div>
+                                  {item.estoqueMinimo > 0 && (
+                                    <div className="mt-1 h-1.5 w-24 rounded-full bg-gray-200">
+                                      <div
+                                        className={`h-1.5 rounded-full ${nivel < 50 ? "bg-red-500" : "bg-amber-500"}`}
+                                        style={{ width: `${nivel}%` }}
+                                      />
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-center text-gray-700">
+                                  {item.faltaCapacidade > 0 ? (
+                                    <span className="font-semibold tabular-nums">
+                                      {item.faltaCapacidade}
+                                    </span>
+                                  ) : (
+                                    <span className="text-gray-400">—</span>
+                                  )}
+                                  {item.faltaCapacidadeMachinePay > 0 && (
+                                    <div className="mt-0.5 text-[11px] text-purple-700">
+                                      💳 {item.faltaCapacidadeMachinePay} pelo Machine Pay/CompactPay
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-center text-base font-bold tabular-nums text-gray-700">
+                                  {item.quantidadeComprar}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center justify-center gap-1">
+                                    <button
+                                      type="button"
+                                      className={botaoPasso}
+                                      onClick={() =>
+                                        handleQuantidadeLevarChange(
+                                          loja.id,
+                                          item.key,
+                                          Math.max(0, item.quantidadeLevar - 1),
+                                        )
+                                      }
+                                      disabled={item.quantidadeLevar <= 0}
+                                      aria-label={`Levar uma a menos de ${item.produto.nome}`}
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      min="0"
+                                      value={item.quantidadeLevar}
+                                      onChange={(e) =>
+                                        handleQuantidadeLevarChange(loja.id, item.key, e.target.value)
+                                      }
+                                      onFocus={(e) => e.target.select()}
+                                      className={`${campoQtd} ${alterado ? "border-amber-500 bg-amber-50" : ""}`}
+                                      aria-label={`Quantidade de ${item.produto.nome} para levar`}
+                                    />
+                                    <button
+                                      type="button"
+                                      className={botaoPasso}
+                                      onClick={() =>
+                                        handleQuantidadeLevarChange(
+                                          loja.id,
+                                          item.key,
+                                          item.quantidadeLevar + 1,
+                                        )
+                                      }
+                                      aria-label={`Levar uma a mais de ${item.produto.nome}`}
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                  {alterado && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleQuantidadeLevarChange(
+                                          loja.id,
+                                          item.key,
+                                          item.quantidadeComprar,
+                                        )
+                                      }
+                                      className="mx-auto mt-1 block text-xs font-medium text-amber-700 hover:underline"
+                                    >
+                                      voltar ao sugerido ({item.quantidadeComprar})
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
         </main>
+
+        {/* ── 3. Barra fixa para imprimir ── */}
+        {!algumCarregando && lojasComItens.length > 0 && (
+          <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+              <p className="text-sm text-gray-700">
+                <strong className="text-lg tabular-nums text-gray-900">{totalGeral}</strong>{" "}
+                unidades para{" "}
+                <strong>
+                  {lojasComItens.length} {lojasComItens.length === 1 ? "loja" : "lojas"}
+                </strong>
+              </p>
+              <button
+                type="button"
+                onClick={handlePrint}
+                disabled={totalGeral === 0}
+                className="btn-primary"
+              >
+                🖨️ Imprimir lista
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="no-print">
           <Footer />
