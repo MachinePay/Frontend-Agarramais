@@ -799,20 +799,20 @@ export function RegistrarDinheiroPage() {
                   </button>
                 );
               })}
-              <div className="flex items-center gap-2 text-sm text-gray-600">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-600">
                 <span>ou de</span>
                 <input
                   type="month"
                   value={filtros.mesDe}
                   onChange={(e) => setFiltro("mesDe", e.target.value)}
-                  className="rounded-lg border border-gray-300 px-2 py-1"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1 sm:flex-none"
                 />
                 <span>até</span>
                 <input
                   type="month"
                   value={filtros.mesAte}
                   onChange={(e) => setFiltro("mesAte", e.target.value)}
-                  className="rounded-lg border border-gray-300 px-2 py-1"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1 sm:flex-none"
                 />
               </div>
             </div>

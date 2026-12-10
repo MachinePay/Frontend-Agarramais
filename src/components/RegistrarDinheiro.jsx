@@ -260,632 +260,494 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
     }
   };
 
+  const reais = (n) =>
+    Number(n || 0).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+  const maquinasDaLoja = (maquinas || []).filter(
+    // Só máquinas marcadas como "geradora de dinheiro" no cadastro
+    (m) => m.lojaId === lojaSelecionada && m.geradoraDinheiro,
+  );
+  const totalDigitado =
+    (parseLocaleNumber(valorDinheiro) || 0) +
+    (parseLocaleNumber(valorCartaoPix) || 0);
+  const rotulo = "mb-1 block text-sm font-semibold text-gray-700";
+  const campo = "input-field";
+  const avisoIntegracao =
+    "mt-3 rounded-xl border px-3 py-2.5 text-sm leading-relaxed";
+
   return (
     <form
       onSubmit={handleSubmit}
-      style={{
-        maxWidth: 540,
-        margin: "0 auto",
-        padding: 32,
-        background: "#f7ecd7", // bege claro
-        borderRadius: 18,
-        boxShadow: "0 4px 24px #e2cfa3",
-        position: "relative",
-        border: "2px solid #e2cfa3",
-        overflowY: "auto",
-        maxHeight: "90vh",
-      }}
+      className="flex max-h-[90vh] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
     >
-      {/* Botão Voltar no topo à esquerda */}
-      <button
-        type="button"
-        onClick={() => (onVoltar ? onVoltar() : window.history.back())}
-        style={{
-          top: 16,
-          left: 16,
-          background: "#e2cfa3",
-          color: "#a67c52",
-          border: "none",
-          borderRadius: 8,
-          padding: "8px 18px",
-          fontWeight: 600,
-          fontSize: 16,
-          boxShadow: "0 2px 8px #e2cfa3",
-          cursor: "pointer",
-        }}
-      >
-        ← Voltar
-      </button>
-      {/* Pelúcia decorativa topo */}
-      <div style={{ position: "absolute", left: -38, top: -38 }}>
-        <img
-          src="/public/pelucia-urso.png"
-          alt="Pelúcia"
-          style={{ width: 64, height: 64 }}
-        />
+      {/* Cabeçalho */}
+      <div className="border-b border-gray-100 bg-linear-to-r from-amber-50 to-white px-5 py-4 sm:px-6">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900">
+          <span aria-hidden="true">💰</span> Registrar dinheiro
+        </h2>
+        <p className="mt-0.5 text-sm text-gray-500">
+          Fechamento do mês de uma máquina ou da loja inteira.
+        </p>
       </div>
-      <div style={{ position: "absolute", right: -38, top: -38 }}>
-        <img
-          src="/public/pelucia-coelho.png"
-          alt="Pelúcia"
-          style={{ width: 64, height: 64 }}
-        />
-      </div>
-      <h2
-        style={{
-          fontWeight: 800,
-          fontSize: 26,
-          marginBottom: 18,
-          color: "#a67c52",
-          letterSpacing: 1,
-        }}
-      >
-        <span role="img" aria-label="dinheiro" style={{ marginRight: 8 }}>
-          💰
-        </span>
-        Registrar Dinheiro
-      </h2>
-      {/* Gastos Variáveis - só aparece se registrarTotalLoja estiver marcado */}
-      {registrarTotalLoja && (
-        <div
-          style={{
-            marginBottom: 18,
-            background: "#fffbe6",
-            border: "1.5px solid #e2cfa3",
-            borderRadius: 10,
-            padding: 16,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <label style={{ fontWeight: 600, color: "#a67c52", fontSize: 17 }}>
-              Gastos Variáveis:
-            </label>
-            <button
-              type="button"
-              onClick={handleAddGasto}
-              style={{
-                background: "#e2cfa3",
-                color: "#a67c52",
-                border: "none",
-                borderRadius: 8,
-                padding: "6px 16px",
-                fontWeight: 600,
-                fontSize: 15,
-                cursor: "pointer",
-              }}
-            >
-              + Adicionar Gasto
-            </button>
+
+      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        {/* 1. Onde */}
+        <section>
+          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">
+            1 · Onde
           </div>
-          {gastosVariaveis.length === 0 && (
-            <div style={{ color: "#a67c52", fontSize: 15, marginBottom: 8 }}>
-              Nenhum gasto adicionado.
+          <label className={rotulo} htmlFor="rd-loja">
+            Loja
+          </label>
+          <select
+            id="rd-loja"
+            value={lojaSelecionada}
+            onChange={handleLojaChange}
+            required
+            className={campo}
+          >
+            <option value="">Selecione a loja</option>
+            {lojas &&
+              lojas.map((loja) => (
+                <option key={loja.id} value={loja.id}>
+                  {loja.nome}
+                </option>
+              ))}
+          </select>
+
+          <div
+            role="radiogroup"
+            aria-label="O que registrar"
+            className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-sm font-semibold"
+          >
+            {[
+              { valor: false, texto: "🎰 Uma máquina" },
+              { valor: true, texto: "🏪 Loja inteira" },
+            ].map((op) => (
+              <button
+                key={op.texto}
+                type="button"
+                role="radio"
+                aria-checked={registrarTotalLoja === op.valor}
+                onClick={() => setRegistrarTotalLoja(op.valor)}
+                className={`rounded-lg px-3 py-2 transition ${
+                  registrarTotalLoja === op.valor
+                    ? "bg-white text-gray-900 shadow-sm"
+                    : "text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                {op.texto}
+              </button>
+            ))}
+          </div>
+
+          {!registrarTotalLoja && (
+            <div className="mt-3">
+              <label className={rotulo} htmlFor="rd-maquina">
+                Máquina
+              </label>
+              <select
+                id="rd-maquina"
+                value={maquinaSelecionada}
+                onChange={(e) => setMaquinaSelecionada(e.target.value)}
+                className={campo}
+                disabled={!lojaSelecionada}
+              >
+                <option value="">
+                  {lojaSelecionada
+                    ? "Selecione a máquina"
+                    : "Escolha a loja primeiro"}
+                </option>
+                {maquinasDaLoja.map((maquina) => (
+                  <option key={maquina.id} value={maquina.id}>
+                    {maquina.nome}
+                  </option>
+                ))}
+              </select>
+              {lojaSelecionada && maquinasDaLoja.length === 0 && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Nenhuma máquina desta loja está marcada como geradora de
+                  dinheiro.
+                </p>
+              )}
             </div>
           )}
-          {gastosVariaveis.map((gasto, idx) => (
+
+          <div className="mt-3">
+            <label className={rotulo} htmlFor="rd-mes">
+              Mês do fechamento
+            </label>
+            <input
+              id="rd-mes"
+              type="month"
+              value={mesReferencia}
+              onChange={(e) => setMesReferencia(e.target.value)}
+              required
+              className={campo}
+            />
+          </div>
+
+          {registrarTotalLoja && lojaSelecionada && (
             <div
-              key={idx}
-              style={{
-                display: "flex",
-                gap: 8,
-                alignItems: "flex-end",
-                marginBottom: 10,
-                flexWrap: "wrap",
-              }}
+              className={`${avisoIntegracao} ${
+                erroBlynk
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
             >
-              <div style={{ flex: 2, minWidth: 120 }}>
-                <label style={{ fontSize: 14, color: "#a67c52" }}>Nome</label>
-                <input
-                  type="text"
-                  value={gasto.nome}
-                  onChange={(e) =>
-                    handleChangeGasto(idx, "nome", e.target.value)
-                  }
-                  required
-                  placeholder="Ex: Energia, Limpeza..."
-                  style={{
-                    width: "100%",
-                    padding: "8px 10px",
-                    borderRadius: 7,
-                    border: "1.5px solid #e2cfa3",
-                    background: "#fdf6e9",
-                    color: "#a67c52",
-                    fontWeight: 500,
-                  }}
-                />
+              {consultandoBlynk && (
+                <span className="flex items-center gap-2">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300 border-t-amber-600" />
+                  Buscando valores da trocadora no Blynk…
+                </span>
+              )}
+              {!consultandoBlynk && erroBlynk && (
+                <>
+                  <div>{erroBlynk}</div>
+                  <button
+                    type="button"
+                    onClick={consultarBlynk}
+                    className="mt-2 rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    Tentar novamente
+                  </button>
+                </>
+              )}
+              {!consultandoBlynk && resumoBlynk?.mesReferencia && (
+                <>
+                  <div className="font-semibold">
+                    ⚡ Trocadora {resumoBlynk.trocadora?.nome}
+                  </div>
+                  <div className="mt-1 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <div className="text-amber-700">Cartão/Pix</div>
+                      <div className="font-bold tabular-nums">
+                        {reais(resumoBlynk.mesReferencia.cartaoPix)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-amber-700">Dinheiro</div>
+                      <div className="font-bold tabular-nums">
+                        {reais(resumoBlynk.mesReferencia.dinheiro)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-amber-700">Total</div>
+                      <div className="font-bold tabular-nums">
+                        {reais(resumoBlynk.mesReferencia.total)}
+                      </div>
+                    </div>
+                  </div>
+                  {resumoBlynk.mesReferencia.origem === "mes_atual_parcial" && (
+                    <div className="mt-1 text-xs">
+                      Mês ainda aberto: valor acumulado até agora.
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setValorDinheiro(
+                        Number(resumoBlynk.mesReferencia.dinheiro)
+                          .toFixed(2)
+                          .replace(".", ","),
+                      )
+                    }
+                    className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600"
+                  >
+                    Usar dinheiro da trocadora
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {!registrarTotalLoja && maquinaSelecionada && (
+            <div
+              className={`${avisoIntegracao} ${
+                erroMachinePay
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-sky-200 bg-sky-50 text-sky-900"
+              }`}
+            >
+              {consultandoMachinePay && (
+                <span className="flex items-center gap-2">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-sky-300 border-t-sky-600" />
+                  Buscando valores na Machine Pay/CompactPay…
+                </span>
+              )}
+              {!consultandoMachinePay && erroMachinePay && (
+                <>
+                  <div>{erroMachinePay}</div>
+                  <button
+                    type="button"
+                    onClick={consultarMachinePay}
+                    className="mt-2 rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    Tentar novamente
+                  </button>
+                </>
+              )}
+              {!consultandoMachinePay &&
+                resumoMachinePay &&
+                (resumoMachinePay.fonte || "machinePay") === "machinePay" && (
+                  <div>
+                    <span className="font-semibold">💳 Machine Pay:</span> Bruto
+                    com taxas MP {reais(resumoMachinePay.brutoComTaxasMp)} · Pix{" "}
+                    {reais(resumoMachinePay.pix)} · Cartão{" "}
+                    {reais(resumoMachinePay.cartao)}
+                  </div>
+                )}
+              {!consultandoMachinePay && resumoMachinePay?.fonte === "ambos" && (
+                <div>
+                  <span className="font-semibold">💳 Machine Pay</span>{" "}
+                  {reais(resumoMachinePay.machinePay?.brutoComTaxasMp)} +{" "}
+                  <span className="font-semibold">CompactPay</span>{" "}
+                  {reais(resumoMachinePay.compactPay?.cartaoPix)} ={" "}
+                  <span className="font-bold">
+                    {reais(resumoMachinePay.cartaoPix)}
+                  </span>
+                  <div className="text-xs">
+                    Pix {reais(resumoMachinePay.pix)} · Cartão{" "}
+                    {reais(resumoMachinePay.cartao)} · App Agarra{" "}
+                    {reais(resumoMachinePay.app)}
+                  </div>
+                </div>
+              )}
+              {!consultandoMachinePay &&
+                resumoMachinePay?.fonte === "compactPay" && (
+                  <div>
+                    <span className="font-semibold">💳 CompactPay:</span>{" "}
+                    Digital {reais(resumoMachinePay.cartaoPix)} · Pix{" "}
+                    {reais(resumoMachinePay.pix)} · Cartão{" "}
+                    {reais(resumoMachinePay.cartao)} · App Agarra{" "}
+                    {reais(resumoMachinePay.app)}
+                  </div>
+                )}
+              {!consultandoMachinePay &&
+                (resumoMachinePay?.fonte === "compactPay" ||
+                  resumoMachinePay?.fonte === "ambos") && (
+                  <>
+                    {resumoMachinePay.fisico > 0 &&
+                      (resumoMachinePay.maquinaFicha ? (
+                        <div className="mt-1 text-xs">
+                          Máquina de ficha: {reais(resumoMachinePay.fisico)} em
+                          fichas contadas pela placa CompactPay. Não entra no
+                          faturamento da máquina (as fichas são vendidas no
+                          caixa da loja).
+                        </div>
+                      ) : (
+                        <div className="mt-1 text-xs">
+                          Físico contado pela placa CompactPay
+                          (noteiro/moedeiro): {reais(resumoMachinePay.fisico)}.
+                          Confira com o dinheiro recolhido.
+                        </div>
+                      ))}
+                    <div className="mt-1 text-xs opacity-80">
+                      Ao salvar, o fechamento do mês é feito na{" "}
+                      {resumoMachinePay.fonte === "ambos"
+                        ? "Machine Pay e na CompactPay"
+                        : "CompactPay"}
+                      .
+                    </div>
+                  </>
+                )}
+              {!consultandoMachinePay &&
+                (resumoMachinePay?.erros || []).map((item) => (
+                  <div
+                    key={item.fonte}
+                    className="mt-1 font-semibold text-red-700"
+                  >
+                    ⚠️{" "}
+                    {item.fonte === "compactPay" ? "CompactPay" : "Machine Pay"}{" "}
+                    não respondeu ({item.erro}). O valor acima está sem ela.
+                    Tente novamente antes de salvar.
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+
+        {/* 2. Valores */}
+        <section className="border-t border-gray-100 pt-5">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">
+            2 · Valores
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className={rotulo} htmlFor="rd-dinheiro">
+                💵 Dinheiro
+              </label>
+              <CampoDinheiro
+                id="rd-dinheiro"
+                saida="virgula"
+                className={`${campo} text-right tabular-nums`}
+                value={valorDinheiro}
+                aoMudar={setValorDinheiro}
+                placeholder="R$ 0,00"
+              />
+            </div>
+            <div>
+              <label className={rotulo} htmlFor="rd-cartao">
+                💳 Cartão / Pix
+              </label>
+              <CampoDinheiro
+                id="rd-cartao"
+                saida="virgula"
+                className={`${campo} text-right tabular-nums`}
+                value={valorCartaoPix}
+                aoMudar={setValorCartaoPix}
+                placeholder="R$ 0,00"
+              />
+            </div>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className={rotulo} htmlFor="rd-taxa">
+                Taxa média de cartão (%)
+              </label>
+              <input
+                id="rd-taxa"
+                type="text"
+                inputMode="decimal"
+                value={percentualTaxaCartaoMedia}
+                onChange={(e) => setPercentualTaxaCartaoMedia(e.target.value)}
+                placeholder="Ex: 4,99"
+                className={`${campo} text-right tabular-nums`}
+              />
+            </div>
+            <div className="flex flex-col justify-end rounded-xl bg-gray-50 px-4 py-2.5">
+              <div className="text-xs font-medium text-gray-500">
+                Total digitado
               </div>
-              <div style={{ flex: 1, minWidth: 90 }}>
-                <label style={{ fontSize: 14, color: "#a67c52" }}>
-                  Valor (R$)
-                </label>
-                <CampoDinheiro
-                  saida="virgula"
-                  className=""
-                  value={gasto.valor}
-                  aoMudar={(valor) => handleChangeGasto(idx, "valor", valor)}
-                  required
-                  placeholder="0,00"
-                  style={{
-                    width: "100%",
-                    padding: "8px 10px",
-                    borderRadius: 7,
-                    border: "1.5px solid #e2cfa3",
-                    background: "#fdf6e9",
-                    color: "#a67c52",
-                    fontWeight: 500,
-                  }}
-                />
+              <div className="text-xl font-extrabold tabular-nums text-gray-900">
+                {reais(totalDigitado)}
               </div>
-              <div style={{ flex: 2, minWidth: 120 }}>
-                <label style={{ fontSize: 14, color: "#a67c52" }}>
-                  Observação
-                </label>
-                <input
-                  type="text"
-                  value={gasto.observacao}
-                  onChange={(e) =>
-                    handleChangeGasto(idx, "observacao", e.target.value)
-                  }
-                  placeholder="Opcional"
-                  style={{
-                    width: "100%",
-                    padding: "8px 10px",
-                    borderRadius: 7,
-                    border: "1.5px solid #e2cfa3",
-                    background: "#fdf6e9",
-                    color: "#a67c52",
-                    fontWeight: 500,
-                  }}
-                />
+            </div>
+          </div>
+        </section>
+
+        {/* Gastos variáveis (só loja inteira) */}
+        {registrarTotalLoja && (
+          <section className="border-t border-gray-100 pt-5">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-xs font-bold uppercase tracking-wide text-amber-700">
+                3 · Gastos variáveis
               </div>
               <button
                 type="button"
-                onClick={() => handleRemoveGasto(idx)}
-                style={{
-                  background: "#fff0f0",
-                  color: "#a67c52",
-                  border: "1px solid #e2cfa3",
-                  borderRadius: 8,
-                  padding: "8px 12px",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  marginLeft: 4,
-                  cursor: "pointer",
-                }}
+                onClick={handleAddGasto}
+                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 hover:bg-amber-100"
               >
-                Remover
+                + Adicionar gasto
               </button>
             </div>
-          ))}
-        </div>
-      )}
-      <label style={{ fontWeight: 600, color: "#a67c52" }}>Loja:</label>
-      <select
-        value={lojaSelecionada}
-        onChange={handleLojaChange}
-        required
-        style={{
-          width: "100%",
-          marginTop: 6,
-          padding: "10px 12px",
-          borderRadius: 8,
-          border: "1.5px solid #e2cfa3",
-          background: "#fdf6e9",
-          fontWeight: 500,
-          color: "#a67c52",
-          fontSize: 16,
-        }}
-      >
-        <option value="">Selecione a loja</option>
-        {lojas &&
-          lojas.map((loja) => (
-            <option key={loja.id} value={loja.id}>
-              {loja.nome}
-            </option>
-          ))}
-      </select>
-      <div
-        style={{
-          marginTop: 12,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-        }}
-      >
-        <input
-          type="checkbox"
-          id="registrarTotalLoja"
-          checked={registrarTotalLoja}
-          onChange={(e) => setRegistrarTotalLoja(e.target.checked)}
-          style={{ accentColor: "#e2cfa3", width: 18, height: 18 }}
-        />
-        <label
-          htmlFor="registrarTotalLoja"
-          style={{ fontSize: 15, color: "#a67c52" }}
-        >
-          Registrar valor total da loja (não selecionar máquina)
-        </label>
-      </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>Máquina:</label>
-        <select
-          value={maquinaSelecionada}
-          onChange={(e) => setMaquinaSelecionada(e.target.value)}
-          style={{
-            width: "100%",
-            marginTop: 6,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid #e2cfa3",
-            background: registrarTotalLoja ? "#f7ecd7" : "#fdf6e9",
-            fontWeight: 500,
-            color: "#a67c52",
-            fontSize: 16,
-            opacity: registrarTotalLoja ? 0.6 : 1,
-          }}
-          disabled={registrarTotalLoja}
-        >
-          <option value="">Selecione a máquina</option>
-          {maquinas &&
-            // Só máquinas marcadas como "geradora de dinheiro" no cadastro
-            maquinas
-              .filter(
-                (m) => m.lojaId === lojaSelecionada && m.geradoraDinheiro,
-              )
-              .map((maquina) => (
-                <option key={maquina.id} value={maquina.id}>
-                  {maquina.nome}
-                </option>
-              ))}
-        </select>
-      </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>Fechamento:</label>
-        <div style={{ marginTop: 6 }}>
-          <label style={{ fontSize: 14, color: "#a67c52" }}>Mês</label>
-          <input
-            type="month"
-            value={mesReferencia}
-            onChange={(e) => setMesReferencia(e.target.value)}
-            required
-            style={{
-              width: "100%",
-              padding: "10px 12px",
-              borderRadius: 8,
-              border: "1.5px solid #e2cfa3",
-              background: "#fdf6e9",
-              color: "#a67c52",
-              fontWeight: 500,
-              minWidth: 0,
-            }}
-          />
-        </div>
-        {registrarTotalLoja && lojaSelecionada && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: "10px 12px",
-              borderRadius: 8,
-              background: erroBlynk ? "#fff0f0" : "#fffbe6",
-              border: "1px solid #e2cfa3",
-              color: "#a67c52",
-              fontSize: 14,
-            }}
-          >
-            {consultandoBlynk && "Buscando valores da trocadora no Blynk..."}
-            {!consultandoBlynk && erroBlynk && (
-              <>
-                <div>{erroBlynk}</div>
-                <button
-                  type="button"
-                  onClick={consultarBlynk}
-                  style={{
-                    marginTop: 8,
-                    border: "none",
-                    borderRadius: 6,
-                    padding: "6px 10px",
-                    background: "#e2cfa3",
-                    color: "#a67c52",
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
-                >
-                  Tentar novamente
-                </button>
-              </>
+            {gastosVariaveis.length === 0 && (
+              <p className="text-sm text-gray-500">
+                Nenhum gasto adicionado. Use para energia, limpeza e outros
+                gastos do mês.
+              </p>
             )}
-            {!consultandoBlynk && resumoBlynk?.mesReferencia && (
-              <>
-                <div>
-                  Trocadora ({resumoBlynk.trocadora?.nome}): Cartão/Pix R${" "}
-                  {Number(resumoBlynk.mesReferencia.cartaoPix).toFixed(2)} ·
-                  Dinheiro R${" "}
-                  {Number(resumoBlynk.mesReferencia.dinheiro).toFixed(2)} ·
-                  Total R$ {Number(resumoBlynk.mesReferencia.total).toFixed(2)}
-                </div>
-                {resumoBlynk.mesReferencia.origem === "mes_atual_parcial" && (
-                  <div style={{ marginTop: 4, fontSize: 12 }}>
-                    Mês ainda aberto: valor acumulado até agora.
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setValorDinheiro(
-                      Number(resumoBlynk.mesReferencia.dinheiro)
-                        .toFixed(2)
-                        .replace(".", ","),
-                    )
-                  }
-                  style={{
-                    marginTop: 8,
-                    border: "none",
-                    borderRadius: 6,
-                    padding: "6px 10px",
-                    background: "#e2cfa3",
-                    color: "#a67c52",
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
-                >
-                  Usar dinheiro da trocadora
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {!registrarTotalLoja && maquinaSelecionada && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: "10px 12px",
-              borderRadius: 8,
-              background: erroMachinePay ? "#fff0f0" : "#fffbe6",
-              border: "1px solid #e2cfa3",
-              color: "#a67c52",
-              fontSize: 14,
-            }}
-          >
-            {consultandoMachinePay &&
-              "Buscando valores na Machine Pay/CompactPay..."}
-            {!consultandoMachinePay && erroMachinePay && (
-              <>
-                <div>{erroMachinePay}</div>
-                <button
-                  type="button"
-                  onClick={consultarMachinePay}
-                  style={{
-                    marginTop: 8,
-                    border: "none",
-                    borderRadius: 6,
-                    padding: "6px 10px",
-                    background: "#e2cfa3",
-                    color: "#a67c52",
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
-                >
-                  Tentar novamente
-                </button>
-              </>
-            )}
-            {!consultandoMachinePay &&
-              resumoMachinePay &&
-              (resumoMachinePay.fonte || "machinePay") === "machinePay" && (
-                <div>
-                  Machine Pay: Bruto com Taxas MP R${" "}
-                  {resumoMachinePay.brutoComTaxasMp.toFixed(2)} · Pix R${" "}
-                  {resumoMachinePay.pix.toFixed(2)} · Cartão R${" "}
-                  {resumoMachinePay.cartao.toFixed(2)}
-                </div>
-              )}
-            {!consultandoMachinePay && resumoMachinePay?.fonte === "ambos" && (
-              <div>
-                Machine Pay R${" "}
-                {Number(
-                  resumoMachinePay.machinePay?.brutoComTaxasMp || 0,
-                ).toFixed(2)}{" "}
-                + CompactPay R${" "}
-                {Number(resumoMachinePay.compactPay?.cartaoPix || 0).toFixed(2)}{" "}
-                = R$ {resumoMachinePay.cartaoPix.toFixed(2)} (Pix R${" "}
-                {resumoMachinePay.pix.toFixed(2)} · Cartão R${" "}
-                {resumoMachinePay.cartao.toFixed(2)} · App Agarra R${" "}
-                {Number(resumoMachinePay.app || 0).toFixed(2)})
-              </div>
-            )}
-            {!consultandoMachinePay &&
-              resumoMachinePay?.fonte === "compactPay" && (
-                <div>
-                  CompactPay: Digital R${" "}
-                  {resumoMachinePay.cartaoPix.toFixed(2)} · Pix R${" "}
-                  {resumoMachinePay.pix.toFixed(2)} · Cartão R${" "}
-                  {resumoMachinePay.cartao.toFixed(2)} · App Agarra R${" "}
-                  {Number(resumoMachinePay.app || 0).toFixed(2)}
-                </div>
-              )}
-            {!consultandoMachinePay &&
-              (resumoMachinePay?.fonte === "compactPay" ||
-                resumoMachinePay?.fonte === "ambos") && (
-                <>
-                  {resumoMachinePay.fisico > 0 &&
-                    (resumoMachinePay.maquinaFicha ? (
-                      <div style={{ marginTop: 4 }}>
-                        Máquina de ficha: R${" "}
-                        {resumoMachinePay.fisico.toFixed(2)} em fichas contadas
-                        pela placa CompactPay — não entra no faturamento da
-                        máquina (as fichas são vendidas no caixa da loja).
-                      </div>
-                    ) : (
-                      <div style={{ marginTop: 4 }}>
-                        Físico contado pela placa CompactPay (noteiro/moedeiro):
-                        R$ {resumoMachinePay.fisico.toFixed(2)} — confira com o
-                        dinheiro recolhido.
-                      </div>
-                    ))}
-                  <div style={{ marginTop: 4, fontSize: 12 }}>
-                    Ao salvar, o fechamento do mês é feito na{" "}
-                    {resumoMachinePay.fonte === "ambos"
-                      ? "Machine Pay e na CompactPay"
-                      : "CompactPay"}
-                    .
-                  </div>
-                </>
-              )}
-            {!consultandoMachinePay &&
-              (resumoMachinePay?.erros || []).map((item) => (
+            <div className="space-y-2">
+              {gastosVariaveis.map((gasto, idx) => (
                 <div
-                  key={item.fonte}
-                  style={{ marginTop: 4, color: "#b42318", fontWeight: 600 }}
+                  key={idx}
+                  className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-gray-200 p-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end"
                 >
-                  ⚠️ {item.fonte === "compactPay" ? "CompactPay" : "Machine Pay"}{" "}
-                  não respondeu ({item.erro}) — o valor acima está sem ela.
-                  Tente novamente antes de salvar.
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="mb-1 block text-xs font-medium text-gray-500">
+                      Nome
+                    </label>
+                    <input
+                      type="text"
+                      value={gasto.nome}
+                      onChange={(e) =>
+                        handleChangeGasto(idx, "nome", e.target.value)
+                      }
+                      required
+                      placeholder="Ex: Energia, Limpeza..."
+                      className={campo}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">
+                      Valor
+                    </label>
+                    <CampoDinheiro
+                      saida="virgula"
+                      className={`${campo} text-right tabular-nums`}
+                      value={gasto.valor}
+                      aoMudar={(valor) =>
+                        handleChangeGasto(idx, "valor", valor)
+                      }
+                      required
+                      placeholder="0,00"
+                    />
+                  </div>
+                  <div className="col-span-2 row-start-3 sm:col-span-1 sm:row-start-auto">
+                    <label className="mb-1 block text-xs font-medium text-gray-500">
+                      Observação
+                    </label>
+                    <input
+                      type="text"
+                      value={gasto.observacao}
+                      onChange={(e) =>
+                        handleChangeGasto(idx, "observacao", e.target.value)
+                      }
+                      placeholder="Opcional"
+                      className={campo}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveGasto(idx)}
+                    className="self-end rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                    aria-label={`Remover gasto ${gasto.nome || idx + 1}`}
+                  >
+                    Remover
+                  </button>
                 </div>
               ))}
-          </div>
+            </div>
+          </section>
         )}
+
+        {/* Observações */}
+        <section className="border-t border-gray-100 pt-5">
+          <label className={rotulo} htmlFor="rd-obs">
+            Observações <span className="font-normal text-gray-400">(opcional)</span>
+          </label>
+          <textarea
+            id="rd-obs"
+            value={observacoes}
+            onChange={(e) => setObservacoes(e.target.value)}
+            className={campo}
+            rows={2}
+          />
+          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-gray-500">
+            <li>
+              O lançamento do dinheiro de cada máquina não soma no dinheiro
+              total da loja.
+            </li>
+            <li>O dinheiro das fichas não soma mais no valor inteiro da loja.</li>
+          </ul>
+        </section>
       </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>
-          Dinheiro (R$):
-        </label>
-        <CampoDinheiro
-          saida="virgula"
-          className=""
-          value={valorDinheiro}
-          aoMudar={setValorDinheiro}
-          placeholder="Ex: 10,50"
-          style={{
-            width: "100%",
-            marginTop: 6,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid #e2cfa3",
-            background: "#fdf6e9",
-            color: "#a67c52",
-            fontWeight: 500,
-            fontSize: 16,
-          }}
-        />
+
+      {/* Rodapé fixo */}
+      <div className="flex items-center justify-end gap-2 border-t border-gray-100 bg-white px-5 py-3 sm:px-6">
+        <button
+          type="button"
+          onClick={() => (onVoltar ? onVoltar() : window.history.back())}
+          className="btn-secondary"
+        >
+          Cancelar
+        </button>
+        <button type="submit" disabled={enviando} className="btn-primary">
+          {enviando ? "Registrando…" : "Registrar"}
+        </button>
       </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>
-          Cartão / Pix (R$):
-        </label>
-        <CampoDinheiro
-          saida="virgula"
-          className=""
-          value={valorCartaoPix}
-          aoMudar={setValorCartaoPix}
-          placeholder="Ex: 25,90"
-          style={{
-            width: "100%",
-            marginTop: 6,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid #e2cfa3",
-            background: "#fdf6e9",
-            color: "#a67c52",
-            fontWeight: 500,
-            fontSize: 16,
-          }}
-        />
-      </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>
-          Taxa média de cartão (%):
-        </label>
-        <input
-          type="text"
-          inputMode="decimal"
-          value={percentualTaxaCartaoMedia}
-          onChange={(e) => setPercentualTaxaCartaoMedia(e.target.value)}
-          placeholder="Ex: 4,99"
-          style={{
-            width: "100%",
-            marginTop: 6,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid #e2cfa3",
-            background: "#fdf6e9",
-            color: "#a67c52",
-            fontWeight: 500,
-            fontSize: 16,
-          }}
-        />
-      </div>
-      <div style={{ marginBottom: 18 }}>
-        <label style={{ fontWeight: 600, color: "#a67c52" }}>
-          Observações:
-        </label>
-        <textarea
-          value={observacoes}
-          onChange={(e) => setObservacoes(e.target.value)}
-          style={{
-            width: "100%",
-            marginTop: 6,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid #e2cfa3",
-            background: "#fdf6e9",
-            color: "#a67c52",
-            fontWeight: 500,
-            fontSize: 16,
-          }}
-          rows={3}
-        />
-      </div>
-      <div
-        style={{
-          color: "#a67c52",
-          fontSize: 14,
-          marginBottom: 18,
-          background: "#fdf6e9",
-          borderRadius: 8,
-          padding: "10px 14px",
-          border: "1px solid #e2cfa3",
-        }}
-      >
-        <ul style={{ paddingLeft: 18, margin: 0 }}>
-          <li>Se marcar valor total da loja, não selecione máquina.</li>
-          <li>
-            O lançamento do dinheiro de cada máquina não soma no dinheiro total
-            da loja.
-          </li>
-          <li>O dinheiro das fichas não soma mais no valor inteiro da loja.</li>
-        </ul>
-      </div>
-      <button
-        type="submit"
-        disabled={enviando}
-        style={{
-          width: "100%",
-          padding: 14,
-          background: "linear-gradient(90deg, #e2cfa3 0%, #f7ecd7 100%)",
-          color: "#a67c52",
-          border: "none",
-          borderRadius: 10,
-          fontWeight: "bold",
-          fontSize: 18,
-          boxShadow: "0 2px 8px #e2cfa3",
-          letterSpacing: 1,
-          marginTop: 8,
-          opacity: enviando ? 0.6 : 1,
-          cursor: enviando ? "not-allowed" : "pointer",
-        }}
-      >
-        <span role="img" aria-label="pelúcia" style={{ marginRight: 8 }}>
-          🧸
-        </span>
-        {enviando ? "Registrando..." : "Registrar"}
-      </button>
     </form>
   );
 };
