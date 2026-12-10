@@ -124,6 +124,9 @@ const GastosVariaveis = lazy(() =>
 const StyleGuide = lazy(() =>
   import("./pages/StyleGuide").then((m) => ({ default: m.StyleGuide })),
 );
+const Estoque = lazy(() =>
+  import("./pages/Estoque").then((m) => ({ default: m.Estoque })),
+);
 const AnaliseEstoque = lazy(() =>
   import("./pages/AnaliseEstoque").then((m) => ({ default: m.AnaliseEstoque })),
 );
@@ -321,6 +324,14 @@ function App() {
             element={
               <PrivateRoute roles={["ADMIN", "OPERADOR_CHEFE"]}>
                 <HistoricoMovimentacoes />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/estoque"
+            element={
+              <PrivateRoute roles={["ADMIN", "OPERADOR_CHEFE"]}>
+                <Estoque />
               </PrivateRoute>
             }
           />

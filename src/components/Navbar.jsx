@@ -105,6 +105,7 @@ export const Navbar = memo(function Navbar() {
       icon: "📦",
       label: "Estoque e Compras",
       itens: [
+        { to: "/estoque", icon: "📦", label: "Estoque", pode: hasRole("ADMIN", "OPERADOR_CHEFE") },
         { to: "/produtos", icon: "🧸", label: "Produtos", pode: !comercial && !operacional },
         { to: "/produtos-a-comprar", icon: "🛒", label: "Carrinho", pode: !comercial && (!operacional || role === "OPERADOR_CHEFE") },
         { to: "/analise-estoque", icon: "📋", label: "Estoque Detalhado", pode: admin },
