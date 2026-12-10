@@ -26,7 +26,7 @@ import { useAuth } from "../contexts/AuthContext";
 // Cores das séries (paleta validada: azul e laranja) e escala do calendário
 const COR_CARTAO = "#257de0";
 const COR_DINHEIRO = "#f47230";
-const ESCALA_CALOR = ["#dbeafe", "#93c5fd", "#60a5fa", "#2563eb", "#1e3a8a"];
+const ESCALA_CALOR = ["#fdf0d5", "#f9d98c", "#f2b705", "#f2a20c", "#b86f00"];
 
 const FUSO = "America/Sao_Paulo";
 const hojeSP = () =>
@@ -189,7 +189,7 @@ function Kpi({ titulo, valor, detalhe, icone, destaque, children }) {
   return (
     // @container: o número cresce conforme a largura do próprio card (no
     // painel lateral o card é estreito mesmo em tela grande)
-    <div className={`@container min-w-0 overflow-hidden rounded-2xl border p-3 shadow-sm sm:p-4 ${destaque ? "border-transparent bg-linear-to-br from-neutral-900 to-red-950 text-white" : "border-gray-200 bg-white"}`}>
+    <div className={`@container min-w-0 overflow-hidden rounded-2xl border p-3 shadow-sm sm:p-4 ${destaque ? "border-transparent bg-linear-to-br from-[#1d1d1b] to-[#3a2a06] text-white" : "border-gray-200 bg-white"}`}>
       <div className={`flex min-w-0 items-center gap-2 text-sm font-medium ${destaque ? "text-white/70" : "text-gray-500"}`}>
         <span>{icone}</span>
         <span className="truncate">{titulo}</span>
@@ -259,7 +259,7 @@ function Corrida({ itens, aoAbrir, escuro = false }) {
           <span className={`relative h-6 flex-1 overflow-hidden rounded-md ${escuro ? "bg-white/10" : "bg-gray-100"}`}>
             <span
               className="absolute inset-y-0 left-0 rounded-md transition-all duration-1000 ease-out"
-              style={{ width: `${Math.max(2, (i.valor / max) * 100)}%`, background: COR_CARTAO }}
+              style={{ width: `${Math.max(2, (i.valor / max) * 100)}%`, background: "linear-gradient(to right, #f2a20c, #f2b705)" }}
             />
             {pos === 0 && i.valor > 0 && <span className="absolute inset-y-0 right-2 flex items-center text-sm">🏆</span>}
           </span>
@@ -654,7 +654,7 @@ function BotoesAcao({ item, aoReiniciar, compacto = false }) {
             aoReiniciar(item, alvo);
           }}
           title={offline ? "Trocadora offline" : a.nome}
-          className="flex flex-col items-center gap-0.5 rounded-xl border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:text-red-700 hover:shadow disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+          className="flex flex-col items-center gap-0.5 rounded-xl border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:text-amber-700 hover:shadow disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
         >
           <span className="text-lg leading-none">{a.icone}</span>
           {a.curto}
@@ -760,7 +760,7 @@ function JanelaReinicio({ pedido, simulado, onFechar, aoTerminar }) {
               <span className="flex items-center gap-2 font-semibold text-gray-700">
                 {etapa === "acompanhando" ? (
                   <>
-                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-red-600" /> Acompanhando o display...
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-amber-500" /> Acompanhando o display...
                   </>
                 ) : deuCerto ? (
                   <span className="text-emerald-700">✅ Voltou PRONTA</span>
@@ -876,15 +876,15 @@ function ModoTv({ dados, resumo, ranking, onSair }) {
     };
   }, [onSair]);
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-neutral-950 p-6 text-white md:p-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,.25),transparent_60%)]" />
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#1d1d1b] p-6 text-white md:p-10">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(242,162,12,.22),transparent_60%)]" />
       <div className="relative mx-auto max-w-7xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/LogoMicoLeao.png" alt="" className="h-14 w-14 object-contain" onError={(e) => (e.currentTarget.style.display = "none")} />
+            <img src="/LogoAGarramais.png" alt="Agarra Mais" className="h-14 w-auto object-contain" onError={(e) => (e.currentTarget.style.display = "none")} />
             <div>
-              <div className="text-sm uppercase tracking-[.3em] text-white/50">Trocadoras ao vivo</div>
-              <div className="text-2xl font-bold">Mico Leão · Blynk</div>
+              <div className="text-sm uppercase tracking-[.3em] text-[#f2b705]">Trocadoras ao vivo</div>
+              <div className="text-2xl font-bold">Agarra Mais</div>
             </div>
           </div>
           <div className="text-right">
@@ -896,16 +896,16 @@ function ModoTv({ dados, resumo, ranking, onSair }) {
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           <div className="md:col-span-2">
             <div className="flex items-center gap-2 text-white/60">
-              <span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-red-500" /></span>
+              <span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#f2a20c] opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-[#f2a20c]" /></span>
               Faturamento de hoje
             </div>
-            <div className="mt-2 text-7xl font-black tracking-tight tabular-nums md:text-8xl">
+            <div className="mt-2 text-7xl font-black tracking-tight tabular-nums text-[#f2b705] md:text-8xl">
               <NumeroAnimado valor={resumo.hoje} duracao={1600} />
             </div>
           </div>
           <div className="space-y-4">
-            <div className="rounded-2xl bg-white/5 p-5"><div className="text-white/60">Este mês</div><div className="text-4xl font-bold tabular-nums"><NumeroAnimado valor={resumo.mes} /></div></div>
-            <div className="rounded-2xl bg-white/5 p-5"><div className="text-white/60">Projeção do mês</div><div className="text-4xl font-bold tabular-nums"><NumeroAnimado valor={resumo.projecao} /></div></div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-5"><div className="text-white/60">Este mês</div><div className="text-4xl font-bold tabular-nums"><NumeroAnimado valor={resumo.mes} /></div></div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-5"><div className="text-white/60">Projeção do mês</div><div className="text-4xl font-bold tabular-nums"><NumeroAnimado valor={resumo.projecao} /></div></div>
           </div>
         </div>
 
@@ -1118,12 +1118,12 @@ export function Blynk() {
               <button
                 type="button"
                 onClick={() => setAoVivo((v) => !v)}
-                className={`flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition ${aoVivo ? "border-red-200 bg-red-50 text-red-700" : "border-gray-200 bg-white text-gray-600"}`}
+                className={`flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition ${aoVivo ? "border-amber-200 bg-amber-50 text-amber-800" : "border-gray-200 bg-white text-gray-600"}`}
                 title="Atualiza sozinho a cada 30 segundos"
               >
                 <span className="relative flex h-2.5 w-2.5">
-                  {aoVivo && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />}
-                  <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${aoVivo ? "bg-red-500" : "bg-gray-400"}`} />
+                  {aoVivo && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />}
+                  <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${aoVivo ? "bg-amber-500" : "bg-gray-400"}`} />
                 </span>
                 {aoVivo ? `Ao vivo · ${proxima}s` : "Pausado"}
               </button>
@@ -1279,7 +1279,7 @@ export function Blynk() {
                       )}
                       <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3 border-gray-200">
                         {podeReiniciar ? <BotoesAcao item={t} aoReiniciar={(item, alvo) => setPedidoReinicio({ item, alvo })} compacto /> : <span />}
-                        <span className="whitespace-nowrap text-xs font-semibold text-gray-400 group-hover:text-red-600">Detalhes ›</span>
+                        <span className="whitespace-nowrap text-xs font-semibold text-gray-400 group-hover:text-amber-700">Detalhes ›</span>
                       </div>
                     </div>
                   );
