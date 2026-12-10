@@ -8,6 +8,7 @@ import {
   comHoraDeChegada,
   formatarCronometro,
   formatarDistancia,
+  temDistancia,
   formatarHora,
   formatarMinutos,
   mensagemDeErro,
@@ -193,13 +194,21 @@ function CartaoFuncionario({ item, agora, agoraServidor, aoAbrir }) {
           {item.batidas.map((b) => (
             <span
               key={b.id}
-              title={b.foraDoLocal ? `Longe da loja: ${b.justificativa || "sem motivo"}` : b.local?.nome || ""}
+              title={
+                b.foraDoLocal
+                  ? `Longe da loja: ${b.justificativa || "sem motivo"}`
+                  : temDistancia(b)
+                    ? `Na loja ${b.local?.nome || ""}`
+                    : ""
+              }
               className={`rounded-lg px-2 py-1 text-xs font-semibold ${
                 b.foraDoLocal ? "bg-rose-600 text-white" : "bg-white/80 text-gray-700 border border-gray-200"
               }`}
             >
               {TIPOS_BATIDA[b.tipo]?.icone} {formatarHora(b.dataHora)}
-              {b.foraDoLocal && ` · ${formatarDistancia(b.distanciaMetros)}`}
+              {temDistancia(b) && (
+                <span className={b.foraDoLocal ? "" : "text-emerald-700"}> · 📍 {formatarDistancia(b.distanciaMetros)}</span>
+              )}
             </span>
           ))}
         </div>

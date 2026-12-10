@@ -10,6 +10,8 @@ import {
   formatarDataHora,
   formatarDia,
   formatarDistancia,
+  temDistancia,
+  textoDistancia,
   formatarHora,
   formatarMinutos,
   linkDoMapa,
@@ -93,7 +95,7 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
         ...ORDEM_TIPOS.map((tipo) =>
           d.batidas
             .filter((b) => b.tipo === tipo)
-            .map((b) => `${formatarHora(b.dataHora)}${b.foraDoLocal ? ` (longe ${formatarDistancia(b.distanciaMetros)})` : ""}`)
+            .map((b) => `${formatarHora(b.dataHora)}${textoDistancia(b)}`)
             .join(" / "),
         ),
         d.batidas.length ? formatarMinutos(d.trabalhadoMinutos) : "",
@@ -124,7 +126,7 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
         ...ORDEM_TIPOS.map((tipo) =>
           d.batidas
             .filter((b) => b.tipo === tipo)
-            .map((b) => `${formatarHora(b.dataHora)}${b.foraDoLocal ? ` (longe ${formatarDistancia(b.distanciaMetros)})` : ""}`)
+            .map((b) => `${formatarHora(b.dataHora)}${textoDistancia(b)}`)
             .join(" / "),
         ),
         d.batidas.length ? formatarMinutos(d.trabalhadoMinutos) : "",
@@ -400,7 +402,15 @@ function LinhaDia({ dia: d, aoAbrirBatida, aoLancar }) {
                   key={b.id}
                   type="button"
                   onClick={() => aoAbrirBatida(b)}
-                  title={b.foraDoLocal ? `Longe da loja: ${b.justificativa || ""}` : b.local?.nome || ""}
+                  title={
+                    b.foraDoLocal
+                      ? `Longe da loja (${formatarDistancia(b.distanciaMetros)}${b.local ? ` de ${b.local.nome}` : ""}): ${b.justificativa || ""}`
+                      : temDistancia(b)
+                        ? `Na loja ${b.local?.nome || ""} (${formatarDistancia(b.distanciaMetros)})`
+                        : b.origem === "AJUSTE"
+                          ? "Lançado pelo gestor"
+                          : "Sem loja cadastrada para comparar"
+                  }
                   className={`rounded-lg px-2 py-1 text-sm font-bold tabular-nums transition hover:ring-2 hover:ring-gray-300 ${
                     b.foraDoLocal
                       ? "bg-rose-600 text-white"
@@ -411,7 +421,13 @@ function LinhaDia({ dia: d, aoAbrirBatida, aoLancar }) {
                 >
                   {formatarHora(b.dataHora)}
                   {b.origem === "AJUSTE" && " ✏️"}
-                  {b.foraDoLocal && <span className="block text-[10px] font-semibold">📍 {formatarDistancia(b.distanciaMetros)}</span>}
+                  {temDistancia(b) ? (
+                    <span className={`block text-[10px] font-semibold ${b.foraDoLocal ? "" : "text-emerald-700"}`}>
+                      📍 {formatarDistancia(b.distanciaMetros)}
+                    </span>
+                  ) : (
+                    b.origem !== "AJUSTE" && <span className="block text-[10px] font-normal text-gray-400">📍 sem loja</span>
+                  )}
                 </button>
               ))}
               {doTipo.length === 0 && podeLancar && (

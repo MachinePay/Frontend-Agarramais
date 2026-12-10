@@ -84,6 +84,18 @@ export const formatarDistancia = (metros) => {
   return metros >= 1000 ? `${(metros / 1000).toFixed(1).replace(".", ",")} km` : `${metros} m`;
 };
 
+// Distância da batida até a loja mais próxima (null em ajuste do gestor ou
+// quando não há loja cadastrada para comparar)
+export const temDistancia = (batida) =>
+  batida?.distanciaMetros !== null && batida?.distanciaMetros !== undefined;
+
+export const textoDistancia = (batida) =>
+  !temDistancia(batida)
+    ? ""
+    : batida.foraDoLocal
+      ? ` (longe ${formatarDistancia(batida.distanciaMetros)})`
+      : ` (${formatarDistancia(batida.distanciaMetros)})`;
+
 export const nomeDoMes = (mes) => {
   const [ano, m] = mes.split("-").map(Number);
   const nome = new Date(Date.UTC(ano, m - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
