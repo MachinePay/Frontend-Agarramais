@@ -6,6 +6,7 @@ import { Footer } from "../components/Footer";
 import { PageHeader, DataTable, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import LancarGastoVariavel from "../components/LancarGastoVariavel";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 const formatCurrency = (value) =>
   Number(value || 0).toLocaleString("pt-BR", {
@@ -347,19 +348,15 @@ export function GastosVariaveis() {
               </div>
               <div className="mb-3">
                 <label className="block text-sm font-medium">Valor (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <CampoDinheiro
                   value={editForm.valor}
-                  onChange={(e) =>
+                  aoMudar={(valor) =>
                     setEditForm((prev) => ({
                       ...prev,
-                      valor: e.target.value,
+                      valor,
                     }))
                   }
                   className="w-full border rounded p-1"
-                  onWheel={(e) => e.target.blur()}
                 />
               </div>
               <div className="mb-3">

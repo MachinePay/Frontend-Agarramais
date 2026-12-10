@@ -10,6 +10,7 @@ import {
   ConfirmDialog,
 } from "../components/UIComponents";
 import { PageLoader, LoadingSpinner } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 import { useAuth } from "../contexts/AuthContext";
 import { ehGestao } from "../utils/cargos";
 
@@ -1023,19 +1024,32 @@ export function HistoricoMovimentacoes() {
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
                   {label}
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  step={step}
-                  value={formEdicao[campo]}
-                  onChange={(e) =>
-                    setFormEdicao((prev) => ({
-                      ...prev,
-                      [campo]: e.target.value,
-                    }))
-                  }
-                  className="input-field"
-                />
+                {campo === "valor_entrada_maquininha_pix" ? (
+                  <CampoDinheiro
+                    value={formEdicao[campo]}
+                    aoMudar={(valor) =>
+                      setFormEdicao((prev) => ({
+                        ...prev,
+                        [campo]: valor,
+                      }))
+                    }
+                    className="input-field"
+                  />
+                ) : (
+                  <input
+                    type="number"
+                    min="0"
+                    step={step}
+                    value={formEdicao[campo]}
+                    onChange={(e) =>
+                      setFormEdicao((prev) => ({
+                        ...prev,
+                        [campo]: e.target.value,
+                      }))
+                    }
+                    className="input-field"
+                  />
+                )}
               </div>
             ))}
             <div className="flex gap-3 pt-2">

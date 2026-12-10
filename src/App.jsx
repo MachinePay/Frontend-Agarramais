@@ -92,8 +92,8 @@ const QrCodesMachinePay = lazy(() =>
 const CreditosRemotos = lazy(() =>
   import("./pages/CreditosRemotos").then((m) => ({ default: m.CreditosRemotos })),
 );
-const Trocadoras = lazy(() =>
-  import("./pages/Trocadoras").then((m) => ({ default: m.Trocadoras })),
+const Blynk = lazy(() =>
+  import("./pages/Blynk").then((m) => ({ default: m.Blynk })),
 );
 const Correios = lazy(() =>
   import("./pages/Correios").then((m) => ({ default: m.Correios })),
@@ -421,13 +421,15 @@ function App() {
             }
           />
           <Route
-            path="/trocadoras"
+            path="/blynk"
             element={
               <PrivateRoute adminOnly>
-                <Trocadoras />
+                <Blynk />
               </PrivateRoute>
             }
           />
+          {/* Endereço antigo da tela (era "Trocadoras") */}
+          <Route path="/trocadoras" element={<Navigate to="/blynk" replace />} />
           <Route
             path="/transportadoras"
             element={

@@ -1,4 +1,5 @@
 import { CATEGORIAS_PAGAMENTO, descreverRegra } from "../../utils/ponto";
+import CampoDinheiro from "../../components/CampoDinheiro";
 
 const OPCOES = [
   { tipo: "HORA_EXTRA", rotulo: "Hora extra", ativo: "border-emerald-600 bg-emerald-600 text-white" },
@@ -113,12 +114,9 @@ export function RegrasPagamento({ regras, aoMudar, padrao = null, valores }) {
               ) : regra?.tipo === "DIARIA" ? (
                 <label className="flex items-center gap-1.5 text-sm text-gray-600">
                   R$
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
+                  <CampoDinheiro
                     value={regra.valor || ""}
-                    onChange={(e) => mudar(c.chave, { ...regra, valor: e.target.value })}
+                    aoMudar={(valor) => mudar(c.chave, { ...regra, valor })}
                     placeholder={valores?.valorDiaria ? String(valores.valorDiaria) : "0,00"}
                     className="w-28 rounded-md border border-gray-300 px-2 py-1 text-sm font-semibold text-gray-900"
                     aria-label={`Valor da diária (${c.rotulo})`}

@@ -5,6 +5,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 export function LojaForm() {
   const { id } = useParams();
@@ -431,15 +432,13 @@ export function LojaForm() {
                       {GASTOS_FIXOS[idx].label}
                     </label>
                     <div className="flex gap-2 items-center">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        pattern="[0-9.,]*"
+                      <CampoDinheiro
+                        saida="virgula"
                         className="input-field w-32"
                         placeholder="Valor (R$)"
                         value={gasto.valor}
-                        onChange={(e) =>
-                          handleChangeGastoFixo(idx, "valor", e.target.value)
+                        aoMudar={(valor) =>
+                          handleChangeGastoFixo(idx, "valor", valor)
                         }
                       />
                       <input
@@ -526,11 +525,9 @@ export function LojaForm() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Valor da Ficha (R$) *
                   </label>
-                  <input
-                    type="text"
+                  <CampoDinheiro
+                    saida="virgula"
                     name="valorFichaPadrao"
-                    inputMode="decimal"
-                    pattern="[0-9.,]*"
                     value={formData.valorFichaPadrao ?? ""}
                     onChange={handleChange}
                     className="input-field"

@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageLoader } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 import {
   AlertBox,
   ConfirmDialog,
@@ -766,12 +767,9 @@ function FormularioManutencao({
           <label className="mb-1 block text-sm font-semibold text-slate-700">
             💰 Custo (opcional)
           </label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
+          <CampoDinheiro
             value={form.custo}
-            onChange={(e) => atualizar("custo", e.target.value)}
+            aoMudar={(valor) => atualizar("custo", valor)}
             className="input-field sm:max-w-xs"
             placeholder="0,00"
           />
@@ -1508,12 +1506,9 @@ export default function ManutencaoPage() {
                   <label className="mb-1 block text-sm font-semibold text-slate-700">
                     💰 Quanto custou? (opcional)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                  <CampoDinheiro
                     value={custoConclusao}
-                    onChange={(e) => setCustoConclusao(e.target.value)}
+                    aoMudar={setCustoConclusao}
                     className="input-field"
                     placeholder="0,00"
                     disabled={!concluindo.loja}

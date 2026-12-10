@@ -7,6 +7,7 @@ import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import RegistrarDinheiro from "../components/RegistrarDinheiro";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -909,23 +910,21 @@ export function RegistrarDinheiroPage() {
               </div>
               <div>
                 <label className={labelClass}>Total mínimo (R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <CampoDinheiro
+                  saida="virgula"
                   value={filtros.valorMin}
-                  onChange={(e) => setFiltro("valorMin", e.target.value)}
-                  placeholder="Ex: 500"
+                  aoMudar={(valor) => setFiltro("valorMin", valor)}
+                  placeholder="Ex: 500,00"
                   className={inputClass}
                 />
               </div>
               <div>
                 <label className={labelClass}>Total máximo (R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <CampoDinheiro
+                  saida="virgula"
                   value={filtros.valorMax}
-                  onChange={(e) => setFiltro("valorMax", e.target.value)}
-                  placeholder="Ex: 5.000"
+                  aoMudar={(valor) => setFiltro("valorMax", valor)}
+                  placeholder="Ex: 5.000,00"
                   className={inputClass}
                 />
               </div>
@@ -1124,22 +1123,20 @@ export function RegistrarDinheiroPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className={labelClass}>💵 Dinheiro (R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <CampoDinheiro
+                  saida="virgula"
                   value={editForm.valorDinheiro}
-                  onChange={(e) => setEditForm((p) => ({ ...p, valorDinheiro: e.target.value }))}
+                  aoMudar={(valor) => setEditForm((p) => ({ ...p, valorDinheiro: valor }))}
                   className={inputClass}
                   autoFocus
                 />
               </div>
               <div>
                 <label className={labelClass}>💳 Cartão / Pix (R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <CampoDinheiro
+                  saida="virgula"
                   value={editForm.valorCartaoPix}
-                  onChange={(e) => setEditForm((p) => ({ ...p, valorCartaoPix: e.target.value }))}
+                  aoMudar={(valor) => setEditForm((p) => ({ ...p, valorCartaoPix: valor }))}
                   className={inputClass}
                 />
               </div>

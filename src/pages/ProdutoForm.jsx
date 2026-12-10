@@ -5,6 +5,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 const EMOJIS_PELUCIA = [
   "🧸",
@@ -312,15 +313,11 @@ export function ProdutoForm() {
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-semibold">
                       R$
                     </span>
-                    <input
-                      type="number"
+                    <CampoDinheiro
                       name="preco"
                       value={formData.preco}
                       onChange={handleChange}
                       className="input-field pl-10"
-                      placeholder="0.00"
-                      step="0.01"
-                      min="0"
                       required
                     />
                   </div>

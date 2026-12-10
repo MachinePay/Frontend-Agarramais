@@ -10,6 +10,7 @@ import {
   ConfirmDialog,
 } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 import api from "../services/api";
 
 const formatarMoeda = (valor) =>
@@ -485,11 +486,10 @@ export function CreditosRemotos() {
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Valor de cada (R$)
                   </label>
-                  <input
+                  <CampoDinheiro
                     className="input-field w-full"
-                    inputMode="decimal"
                     value={limite}
-                    onChange={(event) => setLimite(event.target.value)}
+                    aoMudar={setLimite}
                     required
                   />
                 </div>

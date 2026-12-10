@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Swal from "sweetalert2";
 import api from "../services/api";
+import CampoDinheiro from "./CampoDinheiro";
 
 const getHojeInputValue = () => {
   const hoje = new Date();
@@ -143,14 +144,10 @@ export default function LancarGastoVariavel({
 
       <div className="mb-3">
         <label className="block text-sm font-medium">Valor (R$)</label>
-        <input
-          type="number"
-          step="0.01"
-          min="0"
+        <CampoDinheiro
           value={valor}
-          onChange={(e) => setValor(e.target.value)}
+          aoMudar={setValor}
           className="w-full border rounded p-1"
-          onWheel={(e) => e.target.blur()}
         />
       </div>
 

@@ -10,6 +10,7 @@ import {
   ResponsiveContainer, AreaChart, Area, Cell,
   ReferenceLine,
 } from "recharts";
+import { hojeBrasilia, somarDiasBrasilia } from "../utils/dataBrasilia";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const NENHUMA_LOJA_VALUE = "";
@@ -89,11 +90,9 @@ export function Graficos() {
 
   // ─── Init ──────────────────────────────────────────────────────────────────
   useEffect(() => {
-    const hoje = new Date();
-    const seteDiasAtras = new Date();
-    seteDiasAtras.setDate(hoje.getDate() - 7);
-    setDataFim(hoje.toISOString().split("T")[0]);
-    setDataInicio(seteDiasAtras.toISOString().split("T")[0]);
+    const hoje = hojeBrasilia();
+    setDataFim(hoje);
+    setDataInicio(somarDiasBrasilia(hoje, -7));
 
     setLoading(true);
     api.get("/lojas")

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import apiPublica from "../services/apiPublica";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 // Página aberta pelo link temporário de crédito remoto. O token vem no
 // fragmento da URL (/creditos#TOKEN), que o navegador nunca manda para
@@ -264,13 +265,12 @@ export function CreditoRemotoPublico() {
             <label className="block text-sm font-semibold text-gray-700 mt-4 mb-1">
               Valor em reais (saldo: {formatarMoeda(dados.restante)})
             </label>
-            <input
-              type="text"
-              inputMode="decimal"
+            <CampoDinheiro
+              saida="virgula"
               className="input-field w-full text-2xl font-bold"
               placeholder="0,00"
               value={valor}
-              onChange={(event) => setValor(event.target.value)}
+              aoMudar={setValor}
               disabled={enviando}
               autoFocus
             />

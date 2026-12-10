@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
 import { Modal } from "../../components/UIComponents";
+import CampoDinheiro from "../../components/CampoDinheiro";
 import {
   CATEGORIAS_PAGAMENTO,
   DIAS_SEMANA,
@@ -138,12 +139,9 @@ function CamposValores({ valores, aoMudar, padrao }) {
           <span className="mb-2 block text-xs text-gray-500">{c.dica}</span>
           <span className="flex items-center gap-1.5">
             <span className="text-sm text-gray-500">R$</span>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
+            <CampoDinheiro
               value={valores[c.chave]}
-              onChange={(e) => aoMudar({ ...valores, [c.chave]: e.target.value })}
+              aoMudar={(valor) => aoMudar({ ...valores, [c.chave]: valor })}
               placeholder={padrao ? `${padrao[c.chave] ?? 0} (padrão)` : "0,00"}
               className="w-full rounded-lg border-2 border-gray-200 px-2.5 py-1.5 text-base font-bold text-gray-900 outline-none focus:border-amber-500"
             />

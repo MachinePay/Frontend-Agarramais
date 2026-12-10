@@ -4,6 +4,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { AlertBox, PageHeader } from "../components/UIComponents";
 import { LoadingSpinner } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 import { SistemaBadge } from "./usuarios/MachinePayPermitidos";
 
 // Página Machine Pay do usuário SUPORTE: só as máquinas (Machine Pay ou
@@ -243,12 +244,11 @@ function CartaoLeitor({ leitor, status, onAtualizarStatus, onFavoritar }) {
       <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
         <h4 className="mb-3 font-bold text-gray-900">💸 Dar crédito</h4>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            inputMode="decimal"
+          <CampoDinheiro
+            saida="virgula"
             className="input-field w-28 py-1.5 text-center"
             value={valorCredito}
-            onChange={(e) => setValorCredito(e.target.value)}
+            aoMudar={setValorCredito}
             onBlur={() => {
               const valor = parseValorCredito(valorCredito);
               setValorCredito(formatarValorInput(valor > 0 ? valor : 2));

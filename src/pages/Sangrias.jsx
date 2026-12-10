@@ -3,6 +3,7 @@ import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader } from "../components/UIComponents";
+import CampoDinheiro from "../components/CampoDinheiro";
 import { useAuth } from "../contexts/AuthContext";
 
 const NOTE_VALUES = [2, 5, 10, 20, 50, 100, 200];
@@ -577,15 +578,12 @@ export function Sangrias() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     💵 Quantidade (total retirado) *
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                  <CampoDinheiro
                     value={formData.quantidade}
-                    onChange={(event) =>
+                    aoMudar={(valor) =>
                       setFormData((prev) => ({
                         ...prev,
-                        quantidade: event.target.value,
+                        quantidade: valor,
                       }))
                     }
                     className="input-field w-full"

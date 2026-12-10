@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../services/api";
+import CampoDinheiro from "./CampoDinheiro";
 
 const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
   const obterMesAnteriorPadrao = () => {
@@ -404,13 +405,11 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
                 <label style={{ fontSize: 14, color: "#a67c52" }}>
                   Valor (R$)
                 </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <CampoDinheiro
+                  saida="virgula"
+                  className=""
                   value={gasto.valor}
-                  onChange={(e) =>
-                    handleChangeGasto(idx, "valor", e.target.value)
-                  }
+                  aoMudar={(valor) => handleChangeGasto(idx, "valor", valor)}
                   required
                   placeholder="0,00"
                   style={{
@@ -757,11 +756,11 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
         <label style={{ fontWeight: 600, color: "#a67c52" }}>
           Dinheiro (R$):
         </label>
-        <input
-          type="text"
-          inputMode="decimal"
+        <CampoDinheiro
+          saida="virgula"
+          className=""
           value={valorDinheiro}
-          onChange={(e) => setValorDinheiro(e.target.value)}
+          aoMudar={setValorDinheiro}
           placeholder="Ex: 10,50"
           style={{
             width: "100%",
@@ -780,11 +779,11 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
         <label style={{ fontWeight: 600, color: "#a67c52" }}>
           Cartão / Pix (R$):
         </label>
-        <input
-          type="text"
-          inputMode="decimal"
+        <CampoDinheiro
+          saida="virgula"
+          className=""
           value={valorCartaoPix}
-          onChange={(e) => setValorCartaoPix(e.target.value)}
+          aoMudar={setValorCartaoPix}
           placeholder="Ex: 25,90"
           style={{
             width: "100%",

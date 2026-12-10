@@ -1,4 +1,5 @@
 import { DIAS_SEMANA, calcularJornada, formatarMinutos, formatarReais, horasMensais, valorDaHora } from "../../utils/ponto";
+import CampoDinheiro from "../../components/CampoDinheiro";
 
 // Segunda primeiro
 const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0];
@@ -148,12 +149,9 @@ export function JornadaPonto({ valor, aoMudar }) {
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1.5">
               <span className="text-sm text-gray-500">R$</span>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <CampoDinheiro
                 value={valor.salario ?? ""}
-                onChange={(e) => aoMudar({ salario: e.target.value })}
+                aoMudar={(salario) => aoMudar({ salario })}
                 placeholder="0,00"
                 className="w-40 rounded-xl border-2 border-gray-200 bg-white px-3 py-2.5 text-lg font-bold text-gray-900 outline-none focus:border-emerald-500"
               />

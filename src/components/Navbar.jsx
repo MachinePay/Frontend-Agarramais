@@ -86,7 +86,7 @@ export const Navbar = memo(function Navbar() {
         { to: "/historico-movimentacoes", icon: "🗂️", label: "Histórico de Movimentações", pode: hasRole("ADMIN", "OPERADOR_CHEFE") },
         { to: "/alertas", icon: "🚨", label: "Alertas", pode: hasRole("ADMIN", "OPERADOR_CHEFE"), ...alertaMenu },
         { to: "/notificacoes", icon: "🔔", label: "Notificações", pode: admin },
-        { to: "/trocadoras", icon: "🪙", label: "Trocadoras", pode: admin },
+        { to: "/blynk", icon: "⚡", label: "Blynk · Trocadoras", pode: admin },
       ],
     },
     {

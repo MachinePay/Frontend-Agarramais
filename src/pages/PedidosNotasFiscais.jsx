@@ -3,6 +3,7 @@ import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, Modal } from "../components/UIComponents";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 const FRETE_OPTIONS = ["CIF", "FOB"];
 
@@ -570,13 +571,10 @@ export function PedidosNotasFiscais() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     💰 Valor da nota
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                  <CampoDinheiro
                     value={formData.valorNota}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, valorNota: e.target.value }))
+                    aoMudar={(valor) =>
+                      setFormData((prev) => ({ ...prev, valorNota: valor }))
                     }
                     className="input-field w-full"
                     placeholder="0,00"

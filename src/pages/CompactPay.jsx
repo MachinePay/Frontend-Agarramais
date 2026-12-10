@@ -15,6 +15,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { AlertBox, Modal, PageHeader } from "../components/UIComponents";
 import { LoadingSpinner } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 import { useAuth } from "../contexts/AuthContext";
 
 // ---------------------------------------------------------------------------
@@ -1251,12 +1252,11 @@ function AcoesCompactPay({ maquina }) {
           <h4 className="mb-1 font-bold text-gray-900">💸 Enviar crédito</h4>
           <p className="mb-3 text-xs text-gray-500">Fica como teste no CompactPay (não entra no faturamento).</p>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              inputMode="decimal"
+            <CampoDinheiro
+              saida="virgula"
               className="input-field w-24 py-1.5 text-center"
               value={valorCredito}
-              onChange={(e) => setValorCredito(e.target.value)}
+              aoMudar={setValorCredito}
               onBlur={() => {
                 const valor = parseValorCredito(valorCredito);
                 setValorCredito(formatarValorInput(valor > 0 ? valor : 2));

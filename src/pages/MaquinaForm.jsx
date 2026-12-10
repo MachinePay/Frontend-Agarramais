@@ -5,6 +5,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
+import CampoDinheiro from "../components/CampoDinheiro";
 
 export function MaquinaForm() {
   const { id } = useParams();
@@ -491,15 +492,12 @@ export function MaquinaForm() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Valor do desconto
                   </label>
-                  <input
-                    type="number"
+                  <CampoDinheiro
                     name="valorDescontoMachinePay"
                     value={formData.valorDescontoMachinePay}
                     onChange={handleChange}
                     className="input-field"
-                    placeholder="Ex: 30"
-                    step="0.01"
-                    min="0"
+                    placeholder="Ex: 30,00"
                     disabled={!formData.descontoAutomaticoMachinePay}
                   />
                   <p className="text-xs text-gray-500 mt-1">
@@ -663,15 +661,12 @@ export function MaquinaForm() {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Valor da Ficha (R$)
                   </label>
-                  <input
-                    type="number"
+                  <CampoDinheiro
                     name="valorFicha"
                     value={formData.valorFicha}
                     onChange={handleChange}
                     className="input-field"
-                    placeholder="Ex: 2.00"
-                    min="0"
-                    step="0.01"
+                    placeholder="Ex: 2,00"
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     Valor cobrado por ficha
