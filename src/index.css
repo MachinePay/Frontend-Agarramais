@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* Cores da marca. O tailwind.config.js (v3) não é lido pelo Tailwind 4, então
+   classes como bg-primary, text-primary e from-accent-yellow não geravam
+   nada. Mesmos valores daquele arquivo (só as cores, sem trocar a fonte). */
+@theme {
+  --color-primary: #f2a20c;
+  --color-primary-light: #f2b705;
+  --color-primary-dark: #0d0d0d;
+  --color-secondary: #f2dc99;
+  --color-secondary-light: #f2f2f2;
+  --color-background-dark: #0d0d0d;
+  --color-background-light: #f2f2f2;
+  --color-accent-orange: #f2a20c;
+  --color-accent-yellow: #f2b705;
+  --color-accent-cream: #f2dc99;
+}
+
 @layer base {
   * {
     @apply antialiased;
