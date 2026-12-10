@@ -1794,49 +1794,52 @@ export function Movimentacoes() {
       <Navbar />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header com dois botões lado a lado */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-          <PageHeader
-            title="Movimentações"
-            subtitle="Registre entradas e saídas de produtos nas máquinas"
-            icon="🔄"
-            action={null}
-          />
-          <div className="flex flex-wrap gap-3">
-            <button
-              className="px-6 py-2 bg-rose-600 text-white rounded hover:bg-rose-700 font-bold shadow text-base"
-              onClick={() => navigate("/sangrias")}
-            >
-              Sangria
-            </button>
-            <button
-              className="px-6 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-700 font-bold shadow text-base"
-              onClick={() => setModalGastoVariavel(true)}
-            >
-              Lançar Gasto Variável
-            </button>
-            <button
-              className="px-6 py-2 bg-gray-700 text-white rounded hover:bg-gray-800 font-bold shadow text-base disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700"
-              onClick={enviarUltimaMensagemSalva}
-              disabled={!temMensagemSalva}
-              title={
-                temMensagemSalva
-                  ? "Reenviar a mensagem da última movimentação lançada"
-                  : "Nenhuma mensagem salva ainda"
-              }
-            >
-              Enviar Última Mensagem
-            </button>
-            {ehGestao(usuario?.role) && (
+        {/* Cabeçalho: título à esquerda, atalhos à direita; IAgarra embaixo */}
+        <PageHeader
+          title="Movimentações"
+          subtitle="Escolha a loja e toque na máquina para registrar a coleta e o abastecimento"
+          icon="🔄"
+          action={
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               <button
-                className="px-6 py-2 bg-slate-800 text-white rounded hover:bg-slate-900 font-bold shadow text-base"
-                onClick={() => navigate("/historico-movimentacoes")}
+                type="button"
+                className="btn-secondary px-3 py-2 text-sm"
+                onClick={() => navigate("/sangrias")}
               >
-                🗂️ Ver Histórico
+                💸 Sangria
               </button>
-            )}
-          </div>
-        </div>
+              <button
+                type="button"
+                className="btn-secondary px-3 py-2 text-sm"
+                onClick={() => setModalGastoVariavel(true)}
+              >
+                🧾 Gasto variável
+              </button>
+              <button
+                type="button"
+                className="btn-secondary px-3 py-2 text-sm"
+                onClick={enviarUltimaMensagemSalva}
+                disabled={!temMensagemSalva}
+                title={
+                  temMensagemSalva
+                    ? "Reenviar a mensagem da última movimentação lançada"
+                    : "Nenhuma mensagem salva ainda"
+                }
+              >
+                💬 Reenviar mensagem
+              </button>
+              {ehGestao(usuario?.role) && (
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-2 text-sm"
+                  onClick={() => navigate("/historico-movimentacoes")}
+                >
+                  🗂️ Histórico
+                </button>
+              )}
+            </div>
+          }
+        />
 
         {/* Modal Lançar Gasto Variável */}
         {modalGastoVariavel && (
@@ -1948,14 +1951,46 @@ export function Movimentacoes() {
           )}
 
           {!filtroLojaForm ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white/70 py-10 text-center">
-              <div className="text-4xl mb-2">🏪</div>
-              <p className="font-semibold text-slate-700">
-                Escolha a loja para ver as máquinas
+            <div className="mt-6">
+              <p className="mb-3 text-sm font-semibold text-slate-700">
+                Toque na loja em que você está:
               </p>
-              <p className="text-sm text-slate-500 mt-1">
-                Toque numa máquina para registrar a movimentação dela.
-              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {lojas
+                  .filter((l) => l.ativo)
+                  .map((loja) => (
+                    <button
+                      key={loja.id}
+                      type="button"
+                      onClick={() => {
+                        fecharMaquina();
+                        setFiltroLojaForm(String(loja.id));
+                      }}
+                      className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-colors hover:border-amber-400 hover:bg-amber-50"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-xl" aria-hidden>
+                        🏪
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-slate-900">
+                          {loja.nome}
+                        </span>
+                        {(loja.cidade || loja.maquinas?.length > 0) && (
+                          <span className="block truncate text-xs text-slate-500">
+                            {[
+                              loja.cidade,
+                              loja.maquinas?.length > 0
+                                ? `${loja.maquinas.filter((m) => m.ativo !== false).length} máquinas`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  ))}
+              </div>
             </div>
           ) : (
             <div className="mt-6">
