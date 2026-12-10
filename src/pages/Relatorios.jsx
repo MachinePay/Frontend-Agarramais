@@ -579,6 +579,56 @@ export function Relatorios() {
     setDataFim(periodo?.dataFim || "");
   };
 
+  const aplicarPeriodoRapido = (tipo) => {
+    const hoje = new Date();
+    if (tipo === "mes-atual" || tipo === "mes-passado") {
+      const base =
+        tipo === "mes-atual"
+          ? hoje
+          : new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+      handleMesReferenciaChange(formatarMesInput(base));
+      return;
+    }
+    const dias = tipo === "7-dias" ? 7 : 30;
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - (dias - 1));
+    const inicioTexto = formatarDataISO(inicio);
+    const fimTexto = formatarDataISO(hoje);
+    setDataInicio(inicioTexto);
+    setDataFim(fimTexto);
+    setMesReferencia(obterMesCompletoDoPeriodo(inicioTexto, fimTexto));
+  };
+
+  const periodoRapidoAtivo = (() => {
+    if (!dataInicio || !dataFim) return "";
+    const hoje = new Date();
+    const fimHoje = formatarDataISO(hoje);
+    if (mesReferencia === formatarMesInput(hoje)) return "mes-atual";
+    if (
+      mesReferencia ===
+      formatarMesInput(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1))
+    )
+      return "mes-passado";
+    if (dataFim === fimHoje) {
+      const inicio7 = formatarDataISO(
+        new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6),
+      );
+      const inicio30 = formatarDataISO(
+        new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 29),
+      );
+      if (dataInicio === inicio7) return "7-dias";
+      if (dataInicio === inicio30) return "30-dias";
+    }
+    return "";
+  })();
+
+  const diasNoPeriodo = (() => {
+    if (!dataInicio || !dataFim) return 0;
+    const ini = new Date(`${dataInicio}T00:00:00`);
+    const fim = new Date(`${dataFim}T00:00:00`);
+    const dias = Math.round((fim - ini) / 86400000) + 1;
+    return Number.isFinite(dias) ? dias : 0;
+  })();
+
   const handleDataInicioChange = (valor) => {
     setDataInicio(valor);
     setMesReferencia(obterMesCompletoDoPeriodo(valor, dataFim));
@@ -1579,89 +1629,154 @@ export function Relatorios() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <PageHeader
-          title="📄 Relatório de Impressão"
-          subtitle="Gere relatórios detalhados de movimentações por loja"
+          title="Relatório"
+          subtitle="Faturamento, produtos e máquinas por loja e período"
           icon="📊"
         />
 
         {/* Formulário de Filtros */}
-        <div className="card mb-6 no-print">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Filtros</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <form
+          className="card mb-6 no-print"
+          onSubmit={(e) => {
+            e.preventDefault();
+            gerarRelatorio();
+          }}
+        >
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                🏪 Loja(s) *
+              <label className="mb-2 block text-sm font-semibold text-gray-800">
+                Lojas
               </label>
               <SeletorLojasMultiplo
                 lojas={lojas}
                 selecionadas={lojasSelecionadas}
                 onChange={atualizarLojasSelecionadas}
               />
+              <p className="mt-1.5 text-xs text-gray-500">
+                {lojasSelecionadas.length === 0
+                  ? "Escolha uma loja para ver o detalhe por máquina, ou várias para o consolidado."
+                  : lojasSelecionadas.length === 1
+                    ? "Uma loja: mostra o detalhe de cada máquina."
+                    : "Várias lojas: mostra o consolidado."}
+              </p>
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                📅 Mês
-              </label>
-              <input
-                type="month"
-                value={mesReferencia}
-                onChange={(e) => handleMesReferenciaChange(e.target.value)}
-                className="input-field w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                📅 Data Inicial *
-              </label>
-              <input
-                type="date"
-                value={dataInicio}
-                onChange={(e) => handleDataInicioChange(e.target.value)}
-                className="input-field w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                📅 Data Final *
-              </label>
-              <input
-                type="date"
-                value={dataFim}
-                onChange={(e) => handleDataFimChange(e.target.value)}
-                className="input-field w-full"
-              />
+              <span className="mb-2 block text-sm font-semibold text-gray-800">
+                Período
+              </span>
+              <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Períodos rápidos">
+                {[
+                  ["mes-atual", "Este mês"],
+                  ["mes-passado", "Mês passado"],
+                  ["7-dias", "Últimos 7 dias"],
+                  ["30-dias", "Últimos 30 dias"],
+                ].map(([tipo, rotulo]) => (
+                  <button
+                    key={tipo}
+                    type="button"
+                    onClick={() => aplicarPeriodoRapido(tipo)}
+                    aria-pressed={periodoRapidoAtivo === tipo}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                      periodoRapidoAtivo === tipo
+                        ? "border-amber-500 bg-amber-500 text-white"
+                        : "border-gray-300 bg-white text-gray-700 hover:border-amber-400 hover:bg-amber-50"
+                    }`}
+                  >
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">Mês</span>
+                  <input
+                    type="month"
+                    value={mesReferencia}
+                    onChange={(e) => handleMesReferenciaChange(e.target.value)}
+                    className="input-field w-full"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">De</span>
+                  <input
+                    type="date"
+                    value={dataInicio}
+                    max={dataFim || undefined}
+                    onChange={(e) => handleDataInicioChange(e.target.value)}
+                    className="input-field w-full"
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">Até</span>
+                  <input
+                    type="date"
+                    value={dataFim}
+                    min={dataInicio || undefined}
+                    onChange={(e) => handleDataFimChange(e.target.value)}
+                    className="input-field w-full"
+                    required
+                  />
+                </label>
+              </div>
             </div>
           </div>
 
           {error && (
-            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">⚠️ {error}</p>
+            <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-sm text-red-700">⚠️ {error}</p>
             </div>
           )}
 
-          <div className="mt-6 flex gap-3">
-            <button
-              onClick={gerarRelatorio}
-              disabled={loading}
-              className="btn-primary"
-            >
-              {loading ? "⏳ Gerando..." : "📊 Gerar Relatório"}
-            </button>
-            <button
-              onClick={handleImprimir}
-              disabled={!relatorio}
-              className="btn-secondary"
-            >
-              🖨️ Imprimir
-            </button>
+          <div className="mt-5 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-gray-600">
+              {dataInicio && dataFim ? (
+                <>
+                  <strong className="text-gray-900">
+                    {formatarDataExibicao(dataInicio)} a {formatarDataExibicao(dataFim)}
+                  </strong>{" "}
+                  · {diasNoPeriodo} {diasNoPeriodo === 1 ? "dia" : "dias"}
+                  {lojasSelecionadas.length > 0 && (
+                    <>
+                      {" "}·{" "}
+                      {lojasSelecionadas.length === lojas.length
+                        ? "todas as lojas"
+                        : lojasSelecionadas.length === 1
+                          ? lojas.find((l) => String(l.id) === lojasSelecionadas[0])?.nome
+                          : `${lojasSelecionadas.length} lojas`}
+                    </>
+                  )}
+                </>
+              ) : (
+                "Escolha o período"
+              )}
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleImprimir}
+                disabled={!relatorio || loading}
+                className="btn-secondary"
+              >
+                🖨️ Imprimir
+              </button>
+              <button
+                type="submit"
+                disabled={loading || lojasSelecionadas.length === 0}
+                className="btn-primary"
+              >
+                {loading ? "Gerando…" : "Gerar relatório"}
+              </button>
+            </div>
           </div>
-        </div>
+        </form>
 
         {/* Loading */}
         {loading && (
           <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-            <p className="text-gray-600 mt-4">Gerando relatório...</p>
+            <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-amber-500 border-t-transparent"></div>
+            <p className="text-gray-600 mt-4">Gerando relatório…</p>
           </div>
         )}
 
@@ -1682,6 +1797,41 @@ export function Relatorios() {
 
         {relatorio && !loading && relatorio.tipo !== "todas-lojas" && (
           <div className="space-y-6">
+            <nav
+              aria-label="Seções do relatório"
+              className="no-print sticky top-0 z-30 -mx-1 flex gap-2 overflow-x-auto rounded-lg border border-gray-200 bg-white/95 px-2 py-2 shadow-sm backdrop-blur"
+            >
+              {[
+                ["sec-resumo", "📊 Resumo", true],
+                ["sec-ranking", "🏆 Ranking", relatorio.maquinas?.length > 0],
+                [
+                  "sec-graficos",
+                  "📈 Gráficos",
+                  relatorio.graficoSaidaPorMaquina?.length > 0 ||
+                    relatorio.graficoSaidaPorProduto?.length > 0,
+                ],
+                ["sec-produtos", "🧸 Produtos", true],
+                ["sec-sangria", "💸 Sangria", true],
+                ["sec-comparativo", "📅 Mês passado", Boolean(comparativoMensal)],
+                ["sec-maquinas", "🎰 Por máquina", relatorio.maquinas?.length > 0],
+              ]
+                .filter(([, , mostrar]) => mostrar)
+                .map(([id, rotulo]) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document
+                        .getElementById(id)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-amber-50 hover:text-amber-800"
+                  >
+                    {rotulo}
+                  </a>
+                ))}
+            </nav>
             {relatorio.observacaoRegistrar && (
               <div className="p-4 bg-blue-50 border border-blue-200 rounded mb-4">
                 <p className="text-sm text-blue-800">
@@ -1697,7 +1847,7 @@ export function Relatorios() {
               </div>
             )}
             {/* Cards de Totais Gerais */}
-            <div className="card bg-gradient-to-r from-purple-50 to-purple-100 border-2 border-purple-300">
+            <div id="sec-resumo" className="card scroll-mt-20 bg-gradient-to-r from-purple-50 to-purple-100 border-2 border-purple-300">
               <h3 className="text-lg sm:text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
                 <span className="text-2xl sm:text-3xl">📊</span>
                 Resumo Geral da Loja
@@ -1719,7 +1869,7 @@ export function Relatorios() {
                   </div>
                   <div className="text-2xl sm:text-3xl mb-2">💸</div>
                   <div className="text-xl sm:text-2xl font-bold">
-                    ${" "}
+                    R${" "}
                     {calcularValorFichasRelatorio(relatorio).toLocaleString(
                       "pt-BR",
                       { minimumFractionDigits: 2 },
@@ -2215,7 +2365,7 @@ export function Relatorios() {
 
             {/* Ranking de Máquinas (Machine Pay / Fichas) */}
             {relatorio.maquinas && relatorio.maquinas.length > 0 && (
-              <div className="card bg-gradient-to-r from-indigo-50 to-indigo-100 border-2 border-indigo-300">
+              <div id="sec-ranking" className="card scroll-mt-20 bg-gradient-to-r from-indigo-50 to-indigo-100 border-2 border-indigo-300">
                 <h3 className="text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
                   <span className="text-2xl">🏆</span>
                   Ranking de Máquinas
@@ -2320,6 +2470,7 @@ export function Relatorios() {
               </div>
             )}
 
+            <div id="sec-graficos" className="scroll-mt-20" />
             {/* Gráfico de saída por máquina */}
             {relatorio.graficoSaidaPorMaquina &&
               relatorio.graficoSaidaPorMaquina.length > 0 &&
@@ -2419,9 +2570,9 @@ export function Relatorios() {
                 );
               })()}
             {/* Consolidado Geral de Produtos */}
-            <div className="card bg-gradient-to-r from-amber-50 to-orange-100 border-2 border-orange-300">
+            <div id="sec-produtos" className="card scroll-mt-20 bg-gradient-to-r from-amber-50 to-orange-100 border-2 border-orange-300">
               <h3 className="text-2xl font-bold text-gray-900 mb-2 flex items-center gap-2">
-                <span className="text-3xl">📊</span>
+                <span className="text-3xl">🧸</span>
                 Consolidado Geral de Produtos
               </h3>
               <p className="text-sm text-gray-600 mb-6">
@@ -2521,7 +2672,7 @@ export function Relatorios() {
               </div>
             </div>
 
-            <div className="card bg-linear-to-r from-red-50 to-rose-100 border-2 border-rose-200">
+            <div id="sec-sangria" className="card scroll-mt-20 bg-linear-to-r from-red-50 to-rose-100 border-2 border-rose-200">
               <h3 className="text-lg sm:text-2xl font-bold text-gray-900 mb-2 flex items-center gap-2">
                 <span className="text-2xl sm:text-3xl">💸</span>
                 Sangria no Período (Separada)
@@ -2616,7 +2767,7 @@ export function Relatorios() {
             </div>
 
             {comparativoMensal && (
-              <div className="card bg-gradient-to-r from-slate-50 to-indigo-50 border-2 border-indigo-200">
+              <div id="sec-comparativo" className="card scroll-mt-20 bg-gradient-to-r from-slate-50 to-indigo-50 border-2 border-indigo-200">
                 <h3 className="text-lg sm:text-2xl font-bold text-gray-900 mb-2 flex items-center gap-2">
                   <span className="text-2xl sm:text-3xl">📈</span>
                   Comparativo com o Mês Passado (mesmos dias)
@@ -2713,7 +2864,7 @@ export function Relatorios() {
 
             {/* Detalhamento por máquina */}
             {relatorio.maquinas && relatorio.maquinas.length > 0 && (
-              <div className="space-y-6">
+              <div id="sec-maquinas" className="space-y-6 scroll-mt-20">
                 <div className="card bg-gradient-to-r from-indigo-500 to-purple-600 text-white">
                   <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold flex items-center gap-2 sm:gap-3">
                     <span className="text-3xl sm:text-4xl">🎰</span>
