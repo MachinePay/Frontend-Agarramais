@@ -1,8 +1,30 @@
 import React, { useEffect, useRef, useState } from "react";
+import Swal from "sweetalert2";
 import api from "../services/api";
 import CampoDinheiro from "./CampoDinheiro";
 
-const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
+const NOMES_MESES = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+const nomeMes = (anoMes) => {
+  if (!anoMes) return "";
+  const [ano, mes] = anoMes.split("-").map(Number);
+  return `${NOMES_MESES[mes - 1]} de ${ano}`;
+};
+const virgula = (n) => Number(n || 0).toFixed(2).replace(".", ",");
+const reais = (n) =>
+  Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataCurta = (d) => (d ? new Date(d).toLocaleDateString("pt-BR") : "");
+
+const RegistrarDinheiro = ({
+  lojas,
+  maquinas,
+  onSubmit,
+  onSubmitLote,
+  registrosPorChave,
+  onVoltar,
+}) => {
   const obterMesAnteriorPadrao = () => {
     const hoje = new Date();
     const mesAnterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
@@ -15,6 +37,9 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
   const [lojaSelecionada, setLojaSelecionada] = useState("");
   const [maquinaSelecionada, setMaquinaSelecionada] = useState("");
   const [registrarTotalLoja, setRegistrarTotalLoja] = useState(false);
+  // "Todas as máquinas": um campo para cada máquina da loja
+  const [todasMaquinas, setTodasMaquinas] = useState(false);
+  const [lote, setLote] = useState({});
   const [mesReferencia, setMesReferencia] = useState(obterMesAnteriorPadrao);
   const [valorDinheiro, setValorDinheiro] = useState("");
   const [valorCartaoPix, setValorCartaoPix] = useState("");
@@ -197,9 +222,213 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lojaSelecionada, mesReferencia, registrarTotalLoja]);
 
+  const registrosDe = (alvo) =>
+    (lojaSelecionada &&
+      registrosPorChave?.get(`${lojaSelecionada}|${alvo}|${mesReferencia}`)) ||
+    [];
+  const maquinasGeradoras = (maquinas || []).filter(
+    // Só máquinas marcadas como "geradora de dinheiro" no cadastro
+    (m) => m.lojaId === lojaSelecionada && m.geradoraDinheiro,
+  );
+
+  // Modo "todas": monta a lista e busca o cartão/pix de cada máquina
+  useEffect(() => {
+    if (!todasMaquinas || !lojaSelecionada) {
+      setLote({});
+      return undefined;
+    }
+    const periodo = obterPeriodoDoMes(mesReferencia);
+    if (!periodo) return undefined;
+    let cancelado = false;
+    const inicial = {};
+    for (const m of maquinasGeradoras) {
+      const ja =
+        registrosPorChave?.get(`${lojaSelecionada}|${m.id}|${mesReferencia}`) ||
+        [];
+      inicial[m.id] = {
+        incluir: ja.length === 0,
+        dinheiro: "",
+        cartaoPix: "",
+        taxa: "",
+        status: "carregando",
+        erro: "",
+      };
+    }
+    setLote(inicial);
+    (async () => {
+      for (const m of maquinasGeradoras) {
+        if (cancelado) return;
+        try {
+          const { data } = await api.get("/registro-dinheiro/machine-pay", {
+            params: {
+              maquinaId: m.id,
+              inicio: periodo.inicio,
+              fim: periodo.fim,
+              apenasAbertas: 1,
+            },
+          });
+          if (cancelado) return;
+          if (!data || !Number.isFinite(Number(data.cartaoPix))) {
+            throw new Error("resposta vazia");
+          }
+          const fonte = data.fonte || "machinePay";
+          const cartaoLido = virgula(data.cartaoPix);
+          const taxaLida =
+            fonte !== "compactPay"
+              ? Number(data.percentualTaxaMedia || 0)
+                  .toFixed(4)
+                  .replace(".", ",")
+              : "";
+          setLote((l) =>
+            l[m.id]
+              ? {
+                  ...l,
+                  [m.id]: {
+                    ...l[m.id],
+                    status: "ok",
+                    fonte,
+                    cartaoPix: l[m.id].cartaoPix || cartaoLido,
+                    taxa: l[m.id].taxa || taxaLida,
+                  },
+                }
+              : l,
+          );
+        } catch (error) {
+          if (cancelado) return;
+          setLote((l) =>
+            l[m.id]
+              ? {
+                  ...l,
+                  [m.id]: {
+                    ...l[m.id],
+                    status: "erro",
+                    erro:
+                      error.response?.data?.error ||
+                      "Sem leitura da Machine Pay/CompactPay",
+                  },
+                }
+              : l,
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todasMaquinas, lojaSelecionada, mesReferencia]);
+
+  // Depois de salvar, os registros recarregam: desmarca o que ficou verde
+  useEffect(() => {
+    if (!todasMaquinas) return;
+    setLote((l) => {
+      let mudou = false;
+      const novo = { ...l };
+      for (const id of Object.keys(l)) {
+        const ja =
+          registrosPorChave?.get(`${lojaSelecionada}|${id}|${mesReferencia}`) ||
+          [];
+        if (ja.length && l[id].incluir && l[id].salvo) {
+          novo[id] = { ...l[id], incluir: false };
+          mudou = true;
+        }
+      }
+      return mudou ? novo : l;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registrosPorChave]);
+
+  const mudarLote = (id, campo, valor) =>
+    setLote((l) => ({ ...l, [id]: { ...l[id], [campo]: valor } }));
+
+  const enviarLote = async () => {
+    const periodo = obterPeriodoDoMes(mesReferencia);
+    const marcadas = maquinasGeradoras.filter((m) => lote[m.id]?.incluir);
+    if (!periodo || marcadas.length === 0) {
+      Swal.fire("Nenhuma máquina marcada", "Marque ao menos uma máquina para registrar.", "info");
+      return;
+    }
+    const lista = [];
+    for (const m of marcadas) {
+      const item = lote[m.id];
+      const dinheiro = parseLocaleNumber(item.dinheiro);
+      const cartao = parseLocaleNumber(item.cartaoPix);
+      const taxa = parseLocaleNumber(item.taxa);
+      if (
+        (item.dinheiro !== "" && dinheiro === null) ||
+        (item.cartaoPix !== "" && cartao === null) ||
+        (item.taxa !== "" && taxa === null)
+      ) {
+        Swal.fire("Valor inválido", `Confira os valores de ${m.nome}.`, "warning");
+        return;
+      }
+      lista.push({
+        maquinaId: m.id,
+        nome: m.nome,
+        total: (dinheiro || 0) + (cartao || 0),
+        jaTinha: registrosDe(m.id).length > 0,
+        dados: {
+          loja: lojaSelecionada,
+          maquina: m.id,
+          registrarTotalLoja: false,
+          inicio: periodo.inicio,
+          fim: periodo.fim,
+          valorDinheiro: dinheiro,
+          valorCartaoPix: cartao,
+          percentualTaxaCartaoMedia: taxa,
+          observacoes: observacoes === "" ? null : observacoes,
+          gastosVariaveis: [],
+        },
+      });
+    }
+    const repetidas = lista.filter((i) => i.jaTinha);
+    const confirmacao = await Swal.fire({
+      icon: repetidas.length ? "warning" : "question",
+      title: `Registrar ${lista.length} máquina${lista.length === 1 ? "" : "s"}?`,
+      html: `<p style="font-size:14px">${nomeMes(mesReferencia)}</p><table style="width:100%;font-size:13px;margin-top:8px">${lista
+        .map(
+          (i) =>
+            `<tr><td style="text-align:left;padding:2px 4px">${i.jaTinha ? "⚠️ " : ""}${i.nome}</td><td style="text-align:right;padding:2px 4px;white-space:nowrap">${reais(i.total)}</td></tr>`,
+        )
+        .join("")}<tr style="font-weight:700;border-top:1px solid #ddd"><td style="text-align:left;padding:4px">Total</td><td style="text-align:right;padding:4px">${reais(
+        lista.reduce((t, i) => t + i.total, 0),
+      )}</td></tr></table>${
+        repetidas.length
+          ? `<p style="font-size:13px;color:#b45309;margin-top:10px">⚠️ ${repetidas.length} já tinha${repetidas.length === 1 ? "" : "m"} registro neste mês: vai ficar um segundo registro.</p>`
+          : ""
+      }`,
+      showCancelButton: true,
+      confirmButtonText: "Registrar",
+      cancelButtonText: "Voltar",
+      confirmButtonColor: "#e8940a",
+    });
+    if (!confirmacao.isConfirmed) return;
+
+    enviandoRef.current = true;
+    setEnviando(true);
+    try {
+      const resultado = await onSubmitLote?.(lista);
+      if (resultado?.ok?.length) {
+        setLote((l) => {
+          const novo = { ...l };
+          for (const id of resultado.ok)
+            if (novo[id]) novo[id] = { ...novo[id], incluir: false, salvo: true };
+          return novo;
+        });
+      }
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (enviandoRef.current) return;
+    if (todasMaquinas && !registrarTotalLoja) {
+      await enviarLote();
+      return;
+    }
     const periodoSelecionado = obterPeriodoDoMes(mesReferencia);
 
     // Garantir que campos obrigatórios estejam preenchidos corretamente
@@ -239,6 +468,21 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
       return;
     }
 
+    const alvoAtual = registrarTotalLoja ? "loja" : maquinaSelecionada;
+    const existentes = alvoAtual ? registrosDe(alvoAtual) : [];
+    if (existentes.length) {
+      const confirmacao = await Swal.fire({
+        icon: "warning",
+        title: "Já tem registro neste mês",
+        text: `${registrarTotalLoja ? "A loja" : "Essa máquina"} já foi registrada em ${nomeMes(mesReferencia)}. Registrar de novo cria um segundo registro.`,
+        showCancelButton: true,
+        confirmButtonText: "Registrar mesmo assim",
+        cancelButtonText: "Voltar",
+        confirmButtonColor: "#e8940a",
+      });
+      if (!confirmacao.isConfirmed) return;
+    }
+
     enviandoRef.current = true;
     setEnviando(true);
     try {
@@ -260,15 +504,29 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
     }
   };
 
-  const reais = (n) =>
-    Number(n || 0).toLocaleString("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    });
-  const maquinasDaLoja = (maquinas || []).filter(
-    // Só máquinas marcadas como "geradora de dinheiro" no cadastro
-    (m) => m.lojaId === lojaSelecionada && m.geradoraDinheiro,
+  const maquinasDaLoja = maquinasGeradoras;
+  const modo = registrarTotalLoja ? "loja" : todasMaquinas ? "todas" : "maquina";
+  const escolherModo = (m) => {
+    setRegistrarTotalLoja(m === "loja");
+    setTodasMaquinas(m === "todas");
+  };
+  const marcadasLote = maquinasGeradoras.filter((m) => lote[m.id]?.incluir);
+  const totalLote = marcadasLote.reduce(
+    (t, m) =>
+      t +
+      (parseLocaleNumber(lote[m.id]?.dinheiro) || 0) +
+      (parseLocaleNumber(lote[m.id]?.cartaoPix) || 0),
+    0,
   );
+  const jaRegistradasLote = maquinasGeradoras.filter(
+    (m) => registrosDe(m.id).length > 0,
+  ).length;
+  const existentesAlvo =
+    modo === "loja"
+      ? registrosDe("loja")
+      : modo === "maquina" && maquinaSelecionada
+        ? registrosDe(maquinaSelecionada)
+        : [];
   const totalDigitado =
     (parseLocaleNumber(valorDinheiro) || 0) +
     (parseLocaleNumber(valorCartaoPix) || 0);
@@ -320,20 +578,21 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
           <div
             role="radiogroup"
             aria-label="O que registrar"
-            className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-sm font-semibold"
+            className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 text-xs font-semibold sm:text-sm"
           >
             {[
-              { valor: false, texto: "🎰 Uma máquina" },
-              { valor: true, texto: "🏪 Loja inteira" },
+              { valor: "maquina", texto: "🎰 Uma máquina" },
+              { valor: "todas", texto: "🎰🎰 Todas" },
+              { valor: "loja", texto: "🏪 Loja inteira" },
             ].map((op) => (
               <button
-                key={op.texto}
+                key={op.valor}
                 type="button"
                 role="radio"
-                aria-checked={registrarTotalLoja === op.valor}
-                onClick={() => setRegistrarTotalLoja(op.valor)}
-                className={`rounded-lg px-3 py-2 transition ${
-                  registrarTotalLoja === op.valor
+                aria-checked={modo === op.valor}
+                onClick={() => escolherModo(op.valor)}
+                className={`rounded-lg px-2 py-2 transition ${
+                  modo === op.valor
                     ? "bg-white text-gray-900 shadow-sm"
                     : "text-gray-500 hover:text-gray-800"
                 }`}
@@ -343,7 +602,7 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
             ))}
           </div>
 
-          {!registrarTotalLoja && (
+          {modo === "maquina" && (
             <div className="mt-3">
               <label className={rotulo} htmlFor="rd-maquina">
                 Máquina
@@ -360,16 +619,32 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
                     ? "Selecione a máquina"
                     : "Escolha a loja primeiro"}
                 </option>
-                {maquinasDaLoja.map((maquina) => (
-                  <option key={maquina.id} value={maquina.id}>
-                    {maquina.nome}
-                  </option>
-                ))}
+                {maquinasDaLoja.map((maquina) => {
+                  const ja = registrosDe(maquina.id).length > 0;
+                  return (
+                    <option
+                      key={maquina.id}
+                      value={maquina.id}
+                      style={ja ? { color: "#047857" } : undefined}
+                    >
+                      {ja ? "✅ " : ""}
+                      {maquina.nome}
+                      {ja ? " · já registrada" : ""}
+                    </option>
+                  );
+                })}
               </select>
               {lojaSelecionada && maquinasDaLoja.length === 0 && (
                 <p className="mt-1 text-xs text-gray-500">
                   Nenhuma máquina desta loja está marcada como geradora de
                   dinheiro.
+                </p>
+              )}
+              {lojaSelecionada && maquinasDaLoja.length > 0 && (
+                <p className="mt-1 text-xs text-gray-500">
+                  {maquinasDaLoja.filter((m) => registrosDe(m.id).length).length}{" "}
+                  de {maquinasDaLoja.length} já registradas em{" "}
+                  {nomeMes(mesReferencia)}.
                 </p>
               )}
             </div>
@@ -388,6 +663,26 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
               className={campo}
             />
           </div>
+
+          {existentesAlvo.length > 0 && (
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
+              <div className="font-semibold">
+                ✅ {modo === "loja" ? "A loja" : "Essa máquina"} já foi
+                registrada em {nomeMes(mesReferencia)}
+              </div>
+              {existentesAlvo.map((r) => (
+                <div key={r.id} className="text-xs">
+                  {reais(
+                    Number(r.valorDinheiro || 0) + Number(r.valorCartaoPix || 0),
+                  )}{" "}
+                  · lançado em {dataCurta(r.createdAt)}
+                </div>
+              ))}
+              <div className="mt-1 text-xs text-emerald-800">
+                Se registrar de novo, fica um segundo registro.
+              </div>
+            </div>
+          )}
 
           {registrarTotalLoja && lojaSelecionada && (
             <div
@@ -463,7 +758,7 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
             </div>
           )}
 
-          {!registrarTotalLoja && maquinaSelecionada && (
+          {modo === "maquina" && maquinaSelecionada && (
             <div
               className={`${avisoIntegracao} ${
                 erroMachinePay
@@ -569,7 +864,159 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
           )}
         </section>
 
+        {/* 2. Todas as máquinas */}
+        {modo === "todas" && (
+          <section className="border-t border-gray-100 pt-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wide text-amber-700">
+                2 · Máquinas
+              </div>
+              {lojaSelecionada && maquinasGeradoras.length > 0 && (
+                <div className="text-xs text-gray-500">
+                  <span className="font-semibold text-emerald-700">
+                    {jaRegistradasLote} já registrada{jaRegistradasLote === 1 ? "" : "s"}
+                  </span>{" "}
+                  · {maquinasGeradoras.length - jaRegistradasLote} faltando
+                </div>
+              )}
+            </div>
+            {!lojaSelecionada && (
+              <p className="text-sm text-gray-500">Escolha a loja primeiro.</p>
+            )}
+            {lojaSelecionada && maquinasGeradoras.length === 0 && (
+              <p className="text-sm text-gray-500">
+                Nenhuma máquina desta loja está marcada como geradora de
+                dinheiro.
+              </p>
+            )}
+            <div className="space-y-2">
+              {maquinasGeradoras.map((m) => {
+                const item = lote[m.id];
+                if (!item) return null;
+                const ja = registrosDe(m.id);
+                const totalItem =
+                  (parseLocaleNumber(item.dinheiro) || 0) +
+                  (parseLocaleNumber(item.cartaoPix) || 0);
+                return (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl border p-3 transition ${
+                      ja.length
+                        ? "border-emerald-200 bg-emerald-50/60"
+                        : item.incluir
+                          ? "border-amber-200 bg-white shadow-sm"
+                          : "border-gray-200 bg-gray-50"
+                    }`}
+                  >
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={item.incluir}
+                        onChange={(e) => mudarLote(m.id, "incluir", e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-amber-500"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-gray-900">
+                          {m.nome}
+                        </span>
+                        {ja.length > 0 ? (
+                          <span className="block text-xs font-semibold text-emerald-700">
+                            ✅ Já registrada em {nomeMes(mesReferencia)}:{" "}
+                            {reais(
+                              Number(ja[0].valorDinheiro || 0) +
+                                Number(ja[0].valorCartaoPix || 0),
+                            )}{" "}
+                            ({dataCurta(ja[0].createdAt)})
+                          </span>
+                        ) : (
+                          <span className="block text-xs text-gray-500">
+                            {item.status === "carregando" &&
+                              "Buscando cartão/pix…"}
+                            {item.status === "ok" &&
+                              `💳 Cartão/Pix lido da ${
+                                item.fonte === "compactPay"
+                                  ? "CompactPay"
+                                  : item.fonte === "ambos"
+                                    ? "Machine Pay + CompactPay"
+                                    : "Machine Pay"
+                              }`}
+                            {item.status === "erro" && (
+                              <span className="text-amber-700">
+                                ⚠️ {item.erro}: digite à mão
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </span>
+                      {item.incluir && (
+                        <span className="whitespace-nowrap text-sm font-bold tabular-nums text-gray-900">
+                          {reais(totalItem)}
+                        </span>
+                      )}
+                    </label>
+                    {item.incluir && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <div>
+                          <div className="mb-0.5 text-[11px] font-medium text-gray-500">
+                            💵 Dinheiro
+                          </div>
+                          <CampoDinheiro
+                            saida="virgula"
+                            className={`${campo} text-right tabular-nums`}
+                            value={item.dinheiro}
+                            aoMudar={(v) => mudarLote(m.id, "dinheiro", v)}
+                            placeholder="R$ 0,00"
+                            aria-label={`Dinheiro de ${m.nome}`}
+                          />
+                        </div>
+                        <div>
+                          <div className="mb-0.5 text-[11px] font-medium text-gray-500">
+                            💳 Cartão / Pix
+                          </div>
+                          <CampoDinheiro
+                            saida="virgula"
+                            className={`${campo} text-right tabular-nums`}
+                            value={item.cartaoPix}
+                            aoMudar={(v) => mudarLote(m.id, "cartaoPix", v)}
+                            placeholder="R$ 0,00"
+                            aria-label={`Cartão e Pix de ${m.nome}`}
+                          />
+                        </div>
+                        <div className="col-span-2 sm:col-span-1">
+                          <div className="mb-0.5 text-[11px] font-medium text-gray-500">
+                            Taxa cartão (%)
+                          </div>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={item.taxa}
+                            onChange={(e) => mudarLote(m.id, "taxa", e.target.value)}
+                            placeholder="Ex: 4,99"
+                            className={`${campo} text-right tabular-nums`}
+                            aria-label={`Taxa de cartão de ${m.nome}`}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {marcadasLote.length > 0 && (
+              <div className="mt-3 flex items-center justify-between rounded-xl bg-gray-50 px-4 py-2.5">
+                <span className="text-sm text-gray-600">
+                  {marcadasLote.length} máquina{marcadasLote.length === 1 ? "" : "s"} marcada{marcadasLote.length === 1 ? "" : "s"}
+                </span>
+                <span className="text-xl font-extrabold tabular-nums text-gray-900">
+                  {reais(totalLote)}
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* 2. Valores */}
+        {modo !== "todas" && (
         <section className="border-t border-gray-100 pt-5">
           <div className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">
             2 · Valores
@@ -627,6 +1074,7 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
             </div>
           </div>
         </section>
+        )}
 
         {/* Gastos variáveis (só loja inteira) */}
         {registrarTotalLoja && (
@@ -744,8 +1192,16 @@ const RegistrarDinheiro = ({ lojas, maquinas, onSubmit, onVoltar }) => {
         >
           Cancelar
         </button>
-        <button type="submit" disabled={enviando} className="btn-primary">
-          {enviando ? "Registrando…" : "Registrar"}
+        <button
+          type="submit"
+          disabled={enviando || (modo === "todas" && marcadasLote.length === 0)}
+          className="btn-primary"
+        >
+          {enviando
+            ? "Registrando…"
+            : modo === "todas"
+              ? `Registrar ${marcadasLote.length} máquina${marcadasLote.length === 1 ? "" : "s"}`
+              : "Registrar"}
         </button>
       </div>
     </form>

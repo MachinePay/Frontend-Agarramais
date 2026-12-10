@@ -522,6 +522,59 @@ export function RegistrarDinheiroPage() {
   };
 
   // ------------------------------------------------------------- ações
+  // Registros por loja/alvo/mês: o formulário usa para marcar de verde o que
+  // já foi registrado e avisar antes de registrar de novo.
+  const registrosPorChave = useMemo(() => {
+    const mapa = new Map();
+    for (const r of registros) {
+      const chave = `${r.lojaId}|${r.registrarTotalLoja ? "loja" : r.maquinaId || ""}|${mesReferenciaDoRegistro(r)}`;
+      if (!mapa.has(chave)) mapa.set(chave, []);
+      mapa.get(chave).push(r);
+    }
+    return mapa;
+  }, [registros]);
+
+  // Várias máquinas de uma vez: salva uma por uma e devolve o que falhou,
+  // para o formulário continuar aberto só com essas.
+  const registrarLote = async (lista) => {
+    setError("");
+    setSuccess("");
+    const ok = [];
+    const falhas = [];
+    for (const item of lista) {
+      try {
+        await api.post("/registro-dinheiro", item.dados);
+        ok.push(item.maquinaId);
+      } catch (err) {
+        falhas.push({
+          maquinaId: item.maquinaId,
+          nome: item.nome,
+          erro: err?.response?.data?.error || "Erro ao registrar.",
+        });
+      }
+    }
+    await carregarRegistros();
+    if (falhas.length === 0) {
+      setSuccess(
+        `${ok.length} máquina${ok.length === 1 ? "" : "s"} registrada${ok.length === 1 ? "" : "s"} com sucesso!`,
+      );
+      setModalNovo(false);
+      setOrdenacao("registro-desc");
+      setFiltros(FILTROS_INICIAIS);
+    } else {
+      Swal.fire({
+        icon: ok.length ? "warning" : "error",
+        title: ok.length
+          ? `${ok.length} registrada${ok.length === 1 ? "" : "s"}, ${falhas.length} com erro`
+          : "Não foi possível registrar",
+        html: `<ul style="text-align:left;font-size:14px">${falhas
+          .map((f) => `<li><b>${f.nome}</b>: ${f.erro}</li>`)
+          .join("")}</ul><p style="font-size:13px;margin-top:8px">As que deram erro continuam no formulário.</p>`,
+      });
+    }
+    return { ok, falhas };
+  };
+
   const registrarNovo = async (data) => {
     try {
       setError("");
@@ -1087,6 +1140,8 @@ export function RegistrarDinheiroPage() {
             lojas={lojas}
             maquinas={maquinas}
             onSubmit={registrarNovo}
+            onSubmitLote={registrarLote}
+            registrosPorChave={registrosPorChave}
             onVoltar={() => setModalNovo(false)}
           />
         </ModalBase>
