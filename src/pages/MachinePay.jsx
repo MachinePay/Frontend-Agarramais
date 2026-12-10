@@ -199,7 +199,7 @@ function KpiCard({ titulo, valor, detalhe, icone, cor, onClick, ativo }) {
       disabled={!onClick}
       className={`rounded-2xl border-2 bg-white p-4 text-left shadow-sm transition-all ${
         onClick ? "hover:-translate-y-0.5 hover:shadow-md" : "cursor-default"
-      } ${ativo ? "border-primary ring-2 ring-primary/30" : "border-gray-100"}`}
+      } ${ativo ? "border-amber-500 ring-2 ring-amber-400/40" : "border-gray-100"}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{titulo}</p>
@@ -324,7 +324,7 @@ function AbaMaquinas({ filtrosQuery, onAbrirMaquina, status, setStatus, comQueda
                 key={valor}
                 onClick={() => setStatus(valor)}
                 className={`px-3 py-1.5 text-sm font-medium ${
-                  status === valor ? "bg-primary text-white" : "bg-white text-gray-700 hover:bg-gray-50"
+                  status === valor ? "bg-amber-500 text-white" : "bg-white text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {label}
@@ -484,7 +484,7 @@ function AbaRanking({ filtrosQuery, periodo, onAbrirMaquina }) {
               key={valor}
               onClick={() => setOrdem(valor)}
               className={`px-3 py-1.5 text-sm font-medium ${
-                ordem === valor ? "bg-primary text-white" : "bg-white text-gray-700 hover:bg-gray-50"
+                ordem === valor ? "bg-amber-500 text-white" : "bg-white text-gray-700 hover:bg-gray-50"
               }`}
             >
               {label}
@@ -993,22 +993,24 @@ function AcoesMachinePay({ vinculo }) {
           <div className="flex flex-wrap items-center gap-2">
             {admin && (
               <>
-                <input
-                  type="date"
-                  className="input-field w-auto py-1.5 text-sm"
-                  value={periodo.inicio}
-                  max={periodo.fim}
-                  onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, inicio: e.target.value }))}
-                />
-                <span className="text-gray-400">até</span>
-                <input
-                  type="date"
-                  className="input-field w-auto py-1.5 text-sm"
-                  value={periodo.fim}
-                  min={periodo.inicio}
-                  max={hoje}
-                  onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, fim: e.target.value }))}
-                />
+                <span className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    className="input-field w-auto py-1.5 text-sm"
+                    value={periodo.inicio}
+                    max={periodo.fim}
+                    onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, inicio: e.target.value }))}
+                  />
+                  <span className="text-gray-400">até</span>
+                  <input
+                    type="date"
+                    className="input-field w-auto py-1.5 text-sm"
+                    value={periodo.fim}
+                    min={periodo.inicio}
+                    max={hoje}
+                    onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, fim: e.target.value }))}
+                  />
+                </span>
               </>
             )}
             <button
@@ -1127,7 +1129,7 @@ function DetalheMaquina({ posId, onClose }) {
               {m.serial && <Pill className="border-gray-200 bg-gray-50 text-gray-700">Serial {m.serial}</Pill>}
               {m.hibrido && <Pill className="border-green-200 bg-green-50 text-green-700">Híbrido</Pill>}
               {m.vinculo && (
-                <Pill className="border-primary/30 bg-primary/10 text-amber-700">
+                <Pill className="border-amber-300 bg-amber-500/10 text-amber-700">
                   {m.vinculo.codigo} · {m.vinculo.lojaNome}
                 </Pill>
               )}
@@ -1484,29 +1486,31 @@ export function MachinePay() {
                     onClick={() => setPeriodo({ inicio, fim })}
                     className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
                       periodo.inicio === inicio && periodo.fim === fim
-                        ? "border-primary bg-primary text-white"
+                        ? "border-amber-500 bg-amber-500 text-white"
                         : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                     }`}
                   >
                     {label}
                   </button>
                 ))}
-                <input
-                  type="date"
-                  className="input-field w-auto py-1.5 text-sm"
-                  value={periodo.inicio}
-                  max={periodo.fim}
-                  onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, inicio: e.target.value }))}
-                />
-                <span className="text-gray-400">até</span>
-                <input
-                  type="date"
-                  className="input-field w-auto py-1.5 text-sm"
-                  value={periodo.fim}
-                  min={periodo.inicio}
-                  max={hoje}
-                  onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, fim: e.target.value }))}
-                />
+                <span className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    className="input-field w-auto py-1.5 text-sm"
+                    value={periodo.inicio}
+                    max={periodo.fim}
+                    onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, inicio: e.target.value }))}
+                  />
+                  <span className="text-gray-400">até</span>
+                  <input
+                    type="date"
+                    className="input-field w-auto py-1.5 text-sm"
+                    value={periodo.fim}
+                    min={periodo.inicio}
+                    max={hoje}
+                    onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, fim: e.target.value }))}
+                  />
+                </span>
               </div>
             </div>
             <div className="flex flex-wrap items-end gap-3">
@@ -1649,7 +1653,7 @@ export function MachinePay() {
               key={valor}
               onClick={() => setAba(valor)}
               className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all ${
-                aba === valor ? "bg-primary text-white shadow" : "text-gray-600 hover:bg-gray-100"
+                aba === valor ? "bg-amber-500 text-white shadow" : "text-gray-600 hover:bg-gray-100"
               }`}
             >
               {label}
