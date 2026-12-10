@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
-import { baixarCsv, formatarMinutos, formatarReais, mensagemDeErro, nomeDoMes } from "../../utils/ponto";
+import { baixarCsv, imprimirPdf, formatarMinutos, formatarReais, mensagemDeErro, nomeDoMes } from "../../utils/ponto";
 import { SeletorMes } from "./SeletorMes";
 
 // Aba "Mês": uma linha por funcionário com o que importa para fechar a folha
@@ -19,6 +19,40 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
       ativo = false;
     };
   }, [mes]);
+
+  const exportarPdf = () => {
+    const f = dados.funcionarios;
+    const soma = (campo) => f.reduce((total, { totais }) => total + Number(totais[campo] || 0), 0);
+    imprimirPdf({
+      titulo: `Ponto - ${nomeDoMes(mes)}`,
+      subtitulo: `${f.length} funcionário(s)`,
+      cabecalho: ["Funcionário", "Dias", "Trabalhado", "Previsto", "Extra", "Débito", "Saldo", "Faltas", "Atrasos", "Falta batida", "Longe da loja", "Extras", "Diárias", "Almoço", "A pagar"],
+      colunasNumericas: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      linhas: f.map(({ usuario, totais: t }) => [
+        usuario.nome,
+        t.diasTrabalhados,
+        formatarMinutos(t.trabalhadoMinutos),
+        formatarMinutos(t.previstoMesMinutos),
+        formatarMinutos(t.extraMinutos),
+        formatarMinutos(t.debitoMinutos),
+        formatarMinutos(t.saldoMinutos, { sinal: true }),
+        t.faltas || "",
+        t.atrasos || "",
+        t.pendencias || "",
+        t.foraDoLocal || "",
+        formatarReais(t.valorExtras),
+        formatarReais(t.valorDiarias),
+        formatarReais(t.valorAlmocos),
+        formatarReais(t.valorTotal),
+      ]),
+      resumo: [
+        ["Extras", formatarReais(soma("valorExtras"))],
+        ["Diárias", formatarReais(soma("valorDiarias"))],
+        ["Almoço", formatarReais(soma("valorAlmocos"))],
+        ["Total a pagar", formatarReais(soma("valorTotal"))],
+      ],
+    });
+  };
 
   const exportar = () => {
     baixarCsv(`ponto-${mes}.csv`, [
@@ -49,9 +83,14 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SeletorMes mes={mes} aoMudar={aoMudarMes} />
         {dados?.funcionarios?.length > 0 && (
-          <button type="button" onClick={exportar} className="btn-outline text-sm">
-            ⬇️ Planilha de {nomeDoMes(mes)}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={exportar} className="btn-outline text-sm">
+              ⬇️ Planilha de {nomeDoMes(mes)}
+            </button>
+            <button type="button" onClick={exportarPdf} className="btn-outline text-sm">
+              📄 PDF
+            </button>
+          </div>
         )}
       </div>
 

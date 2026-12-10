@@ -6,6 +6,7 @@ import {
   SITUACAO_DIA,
   TIPOS_BATIDA,
   baixarCsv,
+  imprimirPdf,
   formatarDataHora,
   formatarDia,
   formatarDistancia,
@@ -78,6 +79,42 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
   const { usuario, totais: t } = dados;
   const progresso = t.previstoMesMinutos ? Math.min(100, (t.trabalhadoMinutos / t.previstoMesMinutos) * 100) : 0;
 
+  const exportarPdf = () => {
+    imprimirPdf({
+      titulo: `Ponto - ${usuario.nome} - ${nomeDoMes(mes)}`,
+      subtitulo: usuario.horarioEntrada && usuario.horarioSaida
+        ? `${usuario.horarioEntrada} às ${usuario.horarioSaida} · almoço ${formatarMinutos(usuario.almocoMinutos)}`
+        : `${formatarMinutos(usuario.jornadaDiariaMinutos)} por dia · almoço ${formatarMinutos(usuario.almocoMinutos)}`,
+      cabecalho: ["Dia", "Semana", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Trabalhado", "Saldo", "Pagamento", "Valor", "Situação", "Observações"],
+      colunasNumericas: [6, 7, 9],
+      linhas: dias.map((d) => [
+        formatarDia(d.dia),
+        DIAS_SEMANA[d.diaDaSemana],
+        ...ORDEM_TIPOS.map((tipo) =>
+          d.batidas
+            .filter((b) => b.tipo === tipo)
+            .map((b) => `${formatarHora(b.dataHora)}${b.foraDoLocal ? ` (longe ${formatarDistancia(b.distanciaMetros)})` : ""}`)
+            .join(" / "),
+        ),
+        d.batidas.length ? formatarMinutos(d.trabalhadoMinutos) : "",
+        d.saldoMinutos === null ? "" : formatarMinutos(d.saldoMinutos, { sinal: true }),
+        textoPagamento(d),
+        valorDoDia(d) ? formatarReais(valorDoDia(d)) : "",
+        SITUACAO_DIA[d.situacao]?.rotulo || d.situacao,
+        d.avisos.join("; "),
+      ]),
+      resumo: [
+        ["Trabalhado", formatarMinutos(t.trabalhadoMinutos)],
+        ["Saldo do mês", formatarMinutos(t.saldoMinutos, { sinal: true })],
+        ["Faltas", String(t.faltas)],
+        ["Horas extras", formatarReais(t.valorExtras)],
+        ["Diárias", formatarReais(t.valorDiarias)],
+        ["Almoço", formatarReais(t.valorAlmocos)],
+        ["Total a pagar", formatarReais(t.valorTotal)],
+      ],
+    });
+  };
+
   const exportar = () => {
     baixarCsv(`ponto-${usuario.nome.replace(/\s+/g, "-").toLowerCase()}-${mes}.csv`, [
       ["Dia", "Semana", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Trabalhado", "Saldo", "Pagamento", "Valor (R$)", "Situação", "Observações"],
@@ -131,6 +168,9 @@ export function FuncionarioMes({ usuarioId, mes, aoMudarMes, aoVoltar, aoEditar 
           <SeletorMes mes={mes} aoMudar={aoMudarMes} />
           <button type="button" onClick={exportar} className="btn-outline text-sm">
             ⬇️ Planilha
+          </button>
+          <button type="button" onClick={exportarPdf} className="btn-outline text-sm">
+            📄 PDF
           </button>
         </div>
       </div>

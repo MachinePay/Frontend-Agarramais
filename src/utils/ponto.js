@@ -178,6 +178,79 @@ export const baixarCsv = (nomeArquivo, linhas) => {
   URL.revokeObjectURL(url);
 };
 
+const escaparHtml = (valor) =>
+  String(valor ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+// PDF: monta a folha num iframe escondido e abre a impressão do navegador
+// ("Salvar como PDF"). O título vira o nome sugerido do arquivo.
+export const imprimirPdf = ({ titulo, subtitulo = "", cabecalho, linhas, resumo = [], colunasNumericas = [] }) => {
+  const numerica = new Set(colunasNumericas);
+  const th = cabecalho
+    .map((c, i) => `<th class="${numerica.has(i) ? "num" : ""}">${escaparHtml(c)}</th>`)
+    .join("");
+  const tr = linhas
+    .map(
+      (linha) =>
+        `<tr>${linha
+          .map((c, i) => `<td class="${numerica.has(i) ? "num" : ""}">${escaparHtml(c)}</td>`)
+          .join("")}</tr>`,
+    )
+    .join("");
+  const blocoResumo = resumo.length
+    ? `<div class="resumo">${resumo
+        .map(([rotulo, valor]) => `<div><span>${escaparHtml(rotulo)}</span><b>${escaparHtml(valor)}</b></div>`)
+        .join("")}</div>`
+    : "";
+  const gerado = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>${escaparHtml(titulo)}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; font-size: 9pt; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #f2a20c; padding-bottom: 6px; margin-bottom: 10px; }
+  h1 { font-size: 15pt; margin: 0; }
+  .sub { color: #555; font-size: 9pt; margin-top: 2px; }
+  .marca { font-weight: 900; color: #b86f00; font-size: 11pt; text-align: right; }
+  .gerado { color: #888; font-size: 7.5pt; text-align: right; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  th { background: #f6f1e4; text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3px; color: #555; padding: 5px 4px; border-bottom: 1px solid #d9cfb6; }
+  td { padding: 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: #fbfaf7; }
+  .num { text-align: right; white-space: nowrap; }
+  .resumo { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; padding: 8px 10px; border: 1px solid #e5dcc4; border-radius: 6px; background: #fdfaf2; }
+  .resumo div { display: flex; gap: 6px; }
+  .resumo span { color: #666; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style></head><body>
+<header>
+  <div><h1>${escaparHtml(titulo)}</h1>${subtitulo ? `<div class="sub">${escaparHtml(subtitulo)}</div>` : ""}</div>
+  <div><div class="marca">Agarra Mais</div><div class="gerado">Gerado em ${escaparHtml(gerado)}</div></div>
+</header>
+<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>
+${blocoResumo}
+</body></html>`);
+  doc.close();
+  setTimeout(() => {
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+    setTimeout(() => iframe.remove(), 60000);
+  }, 250);
+};
+
 // Como pagar cada tipo de dia (mesmo padrão do backend, REGRAS_PADRAO)
 export const REGRAS_PADRAO = {
   normal: { tipo: "HORA_EXTRA", percentual: 50 },
