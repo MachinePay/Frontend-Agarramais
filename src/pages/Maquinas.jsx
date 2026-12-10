@@ -36,7 +36,7 @@ const statusMaquina = {
 };
 const ordemStatus = ["EM_OPERACAO", "EM_MANUTENCAO", "SEM_LOJA", "INATIVA"];
 
-const POR_PAGINA = 12;
+const POR_PAGINA = 6;
 
 const numero = (valor) => {
   const n = Number(valor);
@@ -200,6 +200,20 @@ export function Maquinas() {
 
   const totalPaginas = Math.max(1, Math.ceil(itensFiltrados.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
+  const irParaPagina = (nova) =>
+    setPagina(Math.min(totalPaginas, Math.max(1, nova)));
+
+  // Setas do teclado passam a página (fora de campos de texto)
+  useEffect(() => {
+    const aoTeclar = (e) => {
+      const tag = e.target?.tagName;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+      if (e.key === "ArrowRight") setPagina((p) => Math.min(totalPaginas, p + 1));
+      if (e.key === "ArrowLeft") setPagina((p) => Math.max(1, p - 1));
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [totalPaginas]);
   const itensDaPagina = itensFiltrados.slice(
     (paginaAtual - 1) * POR_PAGINA,
     paginaAtual * POR_PAGINA,
@@ -438,11 +452,67 @@ export function Maquinas() {
           </div>
         </section>
 
-        <p className="mb-3 text-sm text-gray-600">
-          <strong className="text-gray-900">{itensFiltrados.length}</strong>{" "}
-          {itensFiltrados.length === 1 ? "máquina encontrada" : "máquinas encontradas"}
-        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-gray-600">
+            <strong className="text-gray-900">{itensFiltrados.length}</strong>{" "}
+            {itensFiltrados.length === 1 ? "máquina encontrada" : "máquinas encontradas"}
+            {totalPaginas > 1 && (
+              <>
+                {" "}· mostrando {(paginaAtual - 1) * POR_PAGINA + 1}–
+                {Math.min(paginaAtual * POR_PAGINA, itensFiltrados.length)}
+              </>
+            )}
+          </p>
+          {totalPaginas > 1 && (
+            <div className="flex items-center gap-2" aria-label="Páginas de máquinas">
+              <button
+                type="button"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-40"
+                disabled={paginaAtual <= 1}
+                onClick={() => irParaPagina(paginaAtual - 1)}
+                aria-label="Página anterior"
+              >
+                ‹
+              </button>
+              <span className="min-w-16 text-center text-sm tabular-nums text-gray-700">
+                <strong>{paginaAtual}</strong> / {totalPaginas}
+              </span>
+              <button
+                type="button"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-40"
+                disabled={paginaAtual >= totalPaginas}
+                onClick={() => irParaPagina(paginaAtual + 1)}
+                aria-label="Próxima página"
+              >
+                ›
+              </button>
+            </div>
+          )}
+        </div>
 
+        <div className="relative">
+          {totalPaginas > 1 && (
+            <>
+              <button
+                type="button"
+                className="absolute -left-5 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 bg-white text-2xl text-gray-700 shadow-md hover:bg-gray-50 disabled:hidden xl:flex"
+                disabled={paginaAtual <= 1}
+                onClick={() => irParaPagina(paginaAtual - 1)}
+                aria-label="Página anterior"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="absolute -right-5 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 bg-white text-2xl text-gray-700 shadow-md hover:bg-gray-50 disabled:hidden xl:flex"
+                disabled={paginaAtual >= totalPaginas}
+                onClick={() => irParaPagina(paginaAtual + 1)}
+                aria-label="Próxima página"
+              >
+                ›
+              </button>
+            </>
+          )}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {itensDaPagina.map((item) => {
             const { maquina } = item;
@@ -468,9 +538,13 @@ export function Maquinas() {
                   title={item.status.label}
                 />
                 <div className="pr-8">
-                  <p className="text-xs font-bold uppercase text-gray-500">
-                    {maquina.codigo || "Sem código"}
-                  </p>
+                  {maquina.codigo &&
+                    String(maquina.codigo).trim().toLowerCase() !==
+                      String(maquina.nome || "").trim().toLowerCase() && (
+                      <p className="text-xs font-bold uppercase text-gray-500">
+                        {maquina.codigo}
+                      </p>
+                    )}
                   <h2 className="mt-1 text-xl font-bold text-gray-900">
                     {maquina.nome || "Máquina sem nome"}
                   </h2>
@@ -589,6 +663,7 @@ export function Maquinas() {
             );
           })}
         </section>
+        </div>
 
         {itensFiltrados.length === 0 && (
           <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-gray-600">
@@ -614,7 +689,10 @@ export function Maquinas() {
               type="button"
               className="btn-secondary text-sm"
               disabled={paginaAtual <= 1}
-              onClick={() => setPagina(paginaAtual - 1)}
+              onClick={() => {
+                irParaPagina(paginaAtual - 1);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
             >
               ← Anterior
             </button>
@@ -625,7 +703,10 @@ export function Maquinas() {
               type="button"
               className="btn-secondary text-sm"
               disabled={paginaAtual >= totalPaginas}
-              onClick={() => setPagina(paginaAtual + 1)}
+              onClick={() => {
+                irParaPagina(paginaAtual + 1);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
             >
               Próxima →
             </button>
