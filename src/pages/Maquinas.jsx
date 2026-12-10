@@ -73,6 +73,7 @@ export function Maquinas() {
   const [lojas, setLojas] = useState([]);
   const [manutencoesPorMaquina, setManutencoesPorMaquina] = useState({});
   const [estoqueBaixo, setEstoqueBaixo] = useState({}); // maquinaId -> alerta
+  const [carregandoAlertas, setCarregandoAlertas] = useState(false);
   // Estoque e última movimentação: buscados só para as máquinas da página aberta
   const [detalhes, setDetalhes] = useState({});
   const [loading, setLoading] = useState(true);
@@ -88,46 +89,75 @@ export function Maquinas() {
   const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
+    let ativo = true;
+
+    // 1) O essencial: lista de máquinas e lojas. Os cards aparecem assim
+    //    que isso chega.
     const carregar = async () => {
       try {
         setLoading(true);
-        const [maquinasRes, lojasRes, manutencoesRes, alertasRes] = await Promise.all([
+        const [maquinasRes, lojasRes] = await Promise.all([
           api.get("/maquinas?incluirInativas=true"),
           api.get("/lojas"),
-          api.get("/manutencoes", { params: { status: "PENDENTE" } }).catch(() => ({ data: [] })),
-          api.get("/relatorios/alertas-estoque").catch(() => ({ data: null })),
         ]);
+        if (!ativo) return;
+        setMaquinas(maquinasRes.data || []);
+        setLojas((lojasRes.data || []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+        setDetalhes({});
+        setError("");
+      } catch (err) {
+        if (ativo) {
+          setError(
+            "Erro ao carregar máquinas: " + (err.response?.data?.error || err.message),
+          );
+        }
+      } finally {
+        if (ativo) setLoading(false);
+      }
+    };
 
+    // 2) Extras em segundo plano, sem segurar a tela. O alerta de estoque
+    //    consulta Machine Pay/CompactPay de cada máquina e é o mais lento.
+    const carregarManutencoes = async () => {
+      try {
+        const res = await api.get("/manutencoes", { params: { status: "PENDENTE" } });
+        if (!ativo) return;
+        const lista = Array.isArray(res.data) ? res.data : res.data?.manutencoes || [];
         const contagem = {};
-        const listaManut = Array.isArray(manutencoesRes.data)
-          ? manutencoesRes.data
-          : manutencoesRes.data?.manutencoes || [];
-        for (const m of listaManut) {
+        for (const m of lista) {
           if (m.status && m.status !== "PENDENTE") continue;
           const id = m.maquinaId ?? m.maquina?.id;
           if (id) contagem[id] = (contagem[id] || 0) + 1;
         }
-
-        const baixo = {};
-        for (const alerta of alertasRes.data?.alertas || []) {
-          if (alerta.maquina?.id) baixo[alerta.maquina.id] = alerta;
-        }
-
-        setMaquinas(maquinasRes.data || []);
-        setLojas((lojasRes.data || []).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
         setManutencoesPorMaquina(contagem);
-        setEstoqueBaixo(baixo);
-        setDetalhes({});
-        setError("");
-      } catch (err) {
-        setError(
-          "Erro ao carregar máquinas: " + (err.response?.data?.error || err.message),
-        );
-      } finally {
-        setLoading(false);
+      } catch {
+        // sem manutenções: cards seguem sem o aviso
       }
     };
+
+    const carregarAlertasEstoque = async () => {
+      setCarregandoAlertas(true);
+      try {
+        const res = await api.get("/relatorios/alertas-estoque");
+        if (!ativo) return;
+        const baixo = {};
+        for (const alerta of res.data?.alertas || []) {
+          if (alerta.maquina?.id) baixo[alerta.maquina.id] = alerta;
+        }
+        setEstoqueBaixo(baixo);
+      } catch {
+        // sem permissão ou falha: cards usam o estoque da última movimentação
+      } finally {
+        if (ativo) setCarregandoAlertas(false);
+      }
+    };
+
     carregar();
+    carregarManutencoes();
+    carregarAlertasEstoque();
+    return () => {
+      ativo = false;
+    };
   }, [recarregar]);
 
   const lojaPorId = useMemo(
@@ -345,7 +375,9 @@ export function Maquinas() {
             className="rounded-lg bg-linear-to-br from-orange-400 to-orange-600 p-5 text-left text-white shadow-md"
           >
             <p className="text-sm font-semibold opacity-80">Estoque baixo</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums">{totais.estoqueBaixo}</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums">
+              {carregandoAlertas ? "…" : totais.estoqueBaixo}
+            </p>
             <p className="mt-1 text-xs opacity-75">abaixo do alerta da máquina</p>
           </button>
           <div className="col-span-2 rounded-lg bg-linear-to-br from-blue-500 to-blue-700 p-5 text-white shadow-md lg:col-span-1">
@@ -438,7 +470,7 @@ export function Maquinas() {
               }`}
             >
               <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-orange-500" />
-              Estoque baixo: {totais.estoqueBaixo}
+              Estoque baixo: {carregandoAlertas ? "…" : totais.estoqueBaixo}
             </button>
             {filtrosAtivos && (
               <button
