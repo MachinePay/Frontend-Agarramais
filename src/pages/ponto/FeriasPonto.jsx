@@ -62,6 +62,7 @@ export function FeriasPonto() {
   const [calendario, setCalendario] = useState("CONTABIL");
   const [mes, setMes] = useState(mesAtual());
   const [lancando, setLancando] = useState(null); // { usuarioId?, dataInicio? }
+  const [recesso, setRecesso] = useState(false);
   const [exportando, setExportando] = useState(false);
 
   const carregar = useCallback(
@@ -103,6 +104,21 @@ export function FeriasPonto() {
     }
   };
 
+  const removerRecesso = async (grupo) => {
+    if (
+      !window.confirm(
+        `Remover o recesso de ${dataBr(grupo.dataInicio)} a ${dataBr(grupo.dataFim)} de ${grupo.pessoas} funcionário(s)?\n\nOs dias voltam para o saldo de férias e saem também do informal (ponto).`,
+      )
+    )
+      return;
+    try {
+      await api.delete(`/ponto/admin/ferias/recesso/${grupo.recessoId}`);
+      carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e, "Erro ao remover o recesso"));
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -124,6 +140,9 @@ export function FeriasPonto() {
               ⬇️ Exportar para a contabilidade
             </button>
           )}
+          <button type="button" onClick={() => setRecesso(true)} disabled={!dados} className="btn-secondary disabled:opacity-50">
+            🏢 Recesso da empresa
+          </button>
           <button type="button" onClick={() => setLancando({})} disabled={!dados} className="btn-primary disabled:opacity-50">
             + Lançar férias
           </button>
@@ -152,6 +171,8 @@ export function FeriasPonto() {
             <ResumoInformal funcionarios={dados.funcionarios} lancamentos={doCalendario} hoje={dados.hoje} />
           )}
 
+          <RecessosLancados lancamentos={dados.lancamentos} aoRemover={removerRecesso} />
+
           <ListaLancamentos calendario={calendario} lancamentos={doCalendario} funcionarios={dados.funcionarios} nomeDe={nomeDe} aoRemover={remover} />
         </>
       )}
@@ -165,6 +186,13 @@ export function FeriasPonto() {
             setLancando(null);
             carregar();
           }}
+        />
+      )}
+      {recesso && dados && (
+        <ModalRecesso
+          funcionarios={dados.funcionarios}
+          aoFechar={() => setRecesso(false)}
+          aoSalvar={carregar}
         />
       )}
       {exportando && dados && <ModalExportar dados={dados} aoFechar={() => setExportando(false)} />}
@@ -354,8 +382,12 @@ function ListaLancamentos({ calendario, lancamentos, funcionarios, nomeDe, aoRem
                         <span>
                           {dataBr(l.dataInicio)} a {dataBr(l.dataFim)}
                           <span className="text-xs text-gray-400"> · volta {dataBr(l.retorno)}</span>
-                          {l.contabilId && (
-                            <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500">igual à contabilidade</span>
+                          {l.recessoId ? (
+                            <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">🏢 recesso</span>
+                          ) : (
+                            l.contabilId && (
+                              <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500">igual à contabilidade</span>
+                            )
                           )}
                         </span>
                       )}
@@ -693,6 +725,194 @@ function ModalExportar({ dados, aoFechar }) {
           </button>
           <button type="button" onClick={planilha} className="btn-primary">
             Planilha (Excel)
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// Recessos já lançados (um por recessoId), com remover de todo mundo
+function RecessosLancados({ lancamentos, aoRemover }) {
+  const grupos = new Map();
+  for (const l of lancamentos) {
+    if (!l.recessoId || l.calendario !== "CONTABIL") continue;
+    const g = grupos.get(l.recessoId) || { recessoId: l.recessoId, dataInicio: l.dataInicio, dataFim: l.dataFim, dias: l.dias, observacao: l.observacao, pessoas: 0 };
+    g.pessoas += 1;
+    grupos.set(l.recessoId, g);
+  }
+  const lista = [...grupos.values()].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio));
+  if (!lista.length) return null;
+  return (
+    <div className="overflow-hidden rounded-2xl border border-indigo-200 bg-indigo-50/40 shadow-sm">
+      <div className="border-b border-indigo-100 px-4 py-3">
+        <h3 className="font-black text-gray-900">🏢 Recessos da empresa</h3>
+      </div>
+      <ul className="divide-y divide-indigo-100">
+        {lista.map((g) => (
+          <li key={g.recessoId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+            <span>
+              <b>
+                {dataBr(g.dataInicio)} a {dataBr(g.dataFim)}
+              </b>{" "}
+              · {g.dias} dia(s) · {g.pessoas} funcionário(s)
+              {g.observacao ? <span className="text-gray-500"> · {g.observacao}</span> : null}
+            </span>
+            <button type="button" onClick={() => aoRemover(g)} className="text-xs font-semibold text-rose-600 hover:underline">
+              remover de todos
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Recesso da empresa: os mesmos dias para todos, descontando das férias
+// contábeis de cada um (e já lança igual no informal, para o ponto)
+function ModalRecesso({ funcionarios, aoFechar, aoSalvar }) {
+  const [form, setForm] = useState({ dataInicio: "", dataFim: "", observacao: "Recesso da empresa" });
+  const [marcados, setMarcados] = useState(() => new Set(funcionarios.filter((f) => f.usuario.dataAdmissao).map((f) => f.usuario.id)));
+  const [resultado, setResultado] = useState(null);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  const dias = form.dataInicio && form.dataFim && form.dataFim >= form.dataInicio ? diasEntre(form.dataInicio, form.dataFim) : 0;
+  const alternar = (id) =>
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+
+  const salvar = async () => {
+    setErro("");
+    if (!form.dataInicio || !form.dataFim) return setErro("Informe o primeiro e o último dia.");
+    if (!marcados.size) return setErro("Marque pelo menos um funcionário.");
+    setSalvando(true);
+    try {
+      const { data } = await api.post("/ponto/admin/ferias/recesso", { ...form, usuarioIds: [...marcados] });
+      setResultado(data);
+      aoSalvar();
+    } catch (e) {
+      setErro(mensagemDeErro(e, "Erro ao lançar o recesso"));
+      if (e?.response?.data?.pulados) setResultado({ criados: [], pulados: e.response.data.pulados });
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  if (resultado) {
+    return (
+      <Modal isOpen onClose={aoFechar} title="🏢 Recesso da empresa" size="md">
+        <div className="space-y-4 text-sm">
+          {resultado.criados.length > 0 && (
+            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-900">
+              <p className="font-black">
+                Lançado para {resultado.criados.length} funcionário(s) · {resultado.dias} dia(s) descontados de cada um
+              </p>
+              <ul className="mt-1 space-y-1">
+                {resultado.criados.map((c) => (
+                  <li key={c.nome}>
+                    <b>{c.nome}</b>
+                    {c.avisos?.length ? <span className="block text-xs text-amber-800">⚠️ {c.avisos.join(" ")}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {resultado.pulados.length > 0 && (
+            <div className="rounded-xl bg-amber-50 p-3 text-amber-900">
+              <p className="font-black">Ficaram de fora:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {resultado.pulados.map((p) => (
+                  <li key={p.nome}>
+                    <b>{p.nome}</b>: {p.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {erro && <p className="font-semibold text-rose-600">{erro}</p>}
+          <div className="flex justify-end border-t pt-4">
+            <button type="button" onClick={aoFechar} className="btn-primary">
+              Fechar
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal isOpen onClose={aoFechar} title="🏢 Recesso da empresa" size="md">
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">
+          Os dias do recesso são descontados das férias de cada funcionário marcado (do período mais antigo com saldo) e já entram no informal, então não
+          contam falta no ponto.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700">Primeiro dia *</span>
+            <input type="date" value={form.dataInicio} onChange={(e) => setForm({ ...form, dataInicio: e.target.value })} className="input-field" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-gray-700">Último dia *</span>
+            <input
+              type="date"
+              value={form.dataFim}
+              min={form.dataInicio || undefined}
+              onChange={(e) => setForm({ ...form, dataFim: e.target.value })}
+              className="input-field"
+            />
+          </label>
+          {dias > 0 && (
+            <p className="col-span-2 text-sm text-gray-600">
+              <b>{dias} dia(s) corridos</b> descontados de cada um · volta em {dataBr(somarDias(form.dataFim, 1))}
+            </p>
+          )}
+        </div>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-gray-700">Descrição</span>
+          <input
+            type="text"
+            value={form.observacao}
+            onChange={(e) => setForm({ ...form, observacao: e.target.value })}
+            maxLength={255}
+            className="input-field"
+          />
+        </label>
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-sm font-medium text-gray-700">Funcionários</span>
+            <span className="text-xs text-gray-500">{marcados.size} marcado(s)</span>
+          </div>
+          <ul className="max-h-56 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
+            {funcionarios.map(({ usuario, periodos }) => {
+              const semAdmissao = !usuario.dataAdmissao;
+              const saldo = periodos.reduce((t, p) => Math.max(t, p.saldo), 0);
+              return (
+                <li key={usuario.id}>
+                  <label className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${semAdmissao ? "text-gray-400" : "cursor-pointer"}`}>
+                    <span className="flex items-center gap-2">
+                      <input type="checkbox" disabled={semAdmissao} checked={marcados.has(usuario.id)} onChange={() => alternar(usuario.id)} />
+                      {usuario.nome}
+                    </span>
+                    <span className="text-xs">{semAdmissao ? "sem admissão no cadastro" : `saldo até ${saldo} dias`}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {erro && <p className="text-sm font-semibold text-rose-600">{erro}</p>}
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <button type="button" onClick={aoFechar} disabled={salvando} className="btn-secondary">
+            Cancelar
+          </button>
+          <button type="button" onClick={salvar} disabled={salvando} className="btn-primary disabled:opacity-50">
+            {salvando ? "Lançando..." : "Lançar recesso"}
           </button>
         </div>
       </div>
