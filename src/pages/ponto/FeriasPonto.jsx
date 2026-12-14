@@ -920,7 +920,7 @@ function ModalRecesso({ funcionarios, aoFechar, aoSalvar }) {
     <Modal isOpen onClose={aoFechar} title="🏢 Recesso da empresa" size="md">
       <div className="space-y-4">
         <p className="text-sm text-gray-600">
-          Os dias do recesso são descontados das férias de cada funcionário marcado (do período mais antigo com saldo) e já entram no informal, então não
+          Os dias do recesso são descontados das férias de cada funcionário marcado (do período atual de cada um) e já entram no informal, então não
           contam falta no ponto.
         </p>
         <div className="grid grid-cols-2 gap-3">
