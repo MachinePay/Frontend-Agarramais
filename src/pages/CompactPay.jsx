@@ -105,7 +105,7 @@ const formatarMoeda = (valor) =>
 const formatarDataCurta = (dataIso) => {
   if (!dataIso) return "-";
   const [ano, mes, dia] = dataIso.split("-");
-  return `${dia}/${mes}${ano !== String(new Date().getFullYear()) ? `/${ano.slice(2)}` : ""}`;
+  return `${dia}/${mes}${ano !== dataBrasil().slice(0, 4) ? `/${ano.slice(2)}` : ""}`;
 };
 
 const formatarDataHora = (valor) =>

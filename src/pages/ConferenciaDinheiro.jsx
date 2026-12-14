@@ -3,6 +3,7 @@ import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { PageHeader } from "../components/UIComponents";
 import { diasDepoisDoMes, montarLoja } from "../utils/conferenciaDinheiro";
+import { hojeBrasiliaData } from "../utils/dataBrasilia";
 
 // Conferência do dinheiro registrado no fechamento com o que a trocadora
 // (Blynk) contou. O fechamento cai no dia 3 ou 4, então um mês pode vir com
@@ -46,7 +47,7 @@ export function ConferenciaDinheiro() {
   const [lojaId, setLojaId] = useState(null);
   const [aberto, setAberto] = useState(null); // mês expandido no detalhe
 
-  const hoje = new Date();
+  const hoje = hojeBrasiliaData();
   const ano = hoje.getFullYear();
   const mesAtual = hoje.getMonth() + 1;
 

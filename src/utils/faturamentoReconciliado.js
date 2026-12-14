@@ -1,3 +1,5 @@
+import { partesBrasilia } from "./dataBrasilia.js";
+
 // Reconcilia o faturamento "de verdade" de cada máquina num período,
 // priorizando o dinheiro que a Machine Pay (ou a CompactPay, nas máquinas
 // que usam ela) efetivamente recebeu sobre o
@@ -292,6 +294,6 @@ export const ehMesAtualReal = (dataInicioISO) => {
   if (!dataInicioISO) return false;
   const [ano, mes] = String(dataInicioISO).split("-").map(Number);
   if (!ano || !mes) return false;
-  const hoje = new Date();
-  return ano === hoje.getFullYear() && mes === hoje.getMonth() + 1;
+  const hoje = partesBrasilia();
+  return ano === hoje.ano && mes === hoje.mes;
 };

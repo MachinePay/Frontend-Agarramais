@@ -18,6 +18,7 @@ import {
   limparFotoUltimaMovimentacao,
 } from "../services/fotoUltimaMovimentacaoDb";
 import { ehGestao } from "../utils/cargos";
+import { momentoDoInputBrasilia, paraInputDataHoraBrasilia } from "../utils/dataBrasilia";
 
 const CHAVE_ULTIMA_MENSAGEM_WHATSAPP = "ultimaMensagemMovimentacaoWhatsapp";
 
@@ -78,12 +79,8 @@ const nomeFontePagamento = (fonte) =>
       : "Machine Pay";
 
 // Data no formato do <input type="datetime-local"> (YYYY-MM-DDTHH:mm, hora local).
-const paraInputDataHora = (valor) => {
-  const data = valor ? new Date(valor) : new Date();
-  if (Number.isNaN(data.getTime())) return "";
-  const local = new Date(data.getTime() - data.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-};
+// Sempre no horário de Brasília, mesmo com o aparelho em outro fuso.
+const paraInputDataHora = (valor) => paraInputDataHoraBrasilia(valor || new Date());
 
 // Uma máquina conta como "concluída" na lista da loja se teve movimentação
 // nessa janela (mesmo critério do antigo aviso de máquinas que faltam).
@@ -353,7 +350,7 @@ export function Movimentacoes() {
 
   // Data escolhida pelo admin em ISO (null = lançamento no horário atual).
   const dataColetaIso = formData.dataColeta
-    ? new Date(formData.dataColeta).toISOString()
+    ? momentoDoInputBrasilia(formData.dataColeta)?.toISOString() || null
     : null;
 
   // --- EFEITOS ---

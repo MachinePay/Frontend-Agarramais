@@ -5,6 +5,7 @@ import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox, Badge } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import { diaBrasilia, hojeBrasilia } from "../utils/dataBrasilia";
+import { fimDiaBrasilia, inicioDiaBrasilia } from "../utils/dataBrasilia";
 
 const hojeISO = () => hojeBrasilia();
 
@@ -723,8 +724,8 @@ export function AnaliseEstoque() {
       garantirProduto(evento.produtoId, evento);
     });
 
-    const fimDate = new Date(`${dataFimEfetiva}T23:59:59`);
-    const inicioDate = dataInicio ? new Date(`${dataInicio}T00:00:00`) : null;
+    const fimDate = fimDiaBrasilia(dataFimEfetiva);
+    const inicioDate = dataInicio ? inicioDiaBrasilia(dataInicio) : null;
 
     resumo.forEach((item) => {
       const eventosDoProduto = eventos.filter((evento) =>

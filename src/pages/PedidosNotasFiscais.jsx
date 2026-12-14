@@ -29,7 +29,7 @@ const emptyForm = () => ({
 
 const formatDate = (value) => {
   if (!value) return "-";
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(`${value}T12:00:00`);
   if (Number.isNaN(date.getTime())) return String(value);
   return date.toLocaleDateString("pt-BR");
 };

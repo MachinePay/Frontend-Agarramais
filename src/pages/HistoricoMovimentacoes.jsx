@@ -13,6 +13,7 @@ import { PageLoader, LoadingSpinner } from "../components/Loading";
 import CampoDinheiro from "../components/CampoDinheiro";
 import { useAuth } from "../contexts/AuthContext";
 import { ehGestao } from "../utils/cargos";
+import { diaBrasilia, fimDiaBrasilia, hojeBrasilia, inicioDiaBrasilia, somarDiasBrasilia } from "../utils/dataBrasilia";
 
 // Histórico de movimentações das máquinas e do estoque das lojas. Antes ficava
 // no fim da página de Movimentações (que agora é só pra registrar).
@@ -38,18 +39,10 @@ const FILTROS_TIPO_ESTOQUE = [
   { id: "saida", label: "📤 Com saída" },
 ];
 
-// YYYY-MM-DD no fuso local (toISOString usaria UTC e viraria o dia à noite).
-const isoLocal = (data) => {
-  const d = new Date(data);
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-};
+// YYYY-MM-DD no horário de Brasília (valha o fuso do aparelho)
+const isoLocal = (data) => diaBrasilia(data);
 
-const somarDias = (dias) => {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return isoLocal(d);
-};
+const somarDias = (dias) => somarDiasBrasilia(hojeBrasilia(), dias);
 
 const intervaloDoPeriodo = (periodo, inicioCustom, fimCustom) => {
   const hoje = isoLocal(new Date());
@@ -311,8 +304,8 @@ export function HistoricoMovimentacoes() {
       setCarregandoMaquinas(true);
       const res = await api.get("/movimentacoes", {
         params: {
-          dataInicio: new Date(`${inicio}T00:00:00`).toISOString(),
-          dataFim: new Date(`${fim}T23:59:59.999`).toISOString(),
+          dataInicio: inicioDiaBrasilia(inicio).toISOString(),
+          dataFim: fimDiaBrasilia(fim).toISOString(),
           lojaId: filtroLoja || undefined,
           limite: 5000,
         },

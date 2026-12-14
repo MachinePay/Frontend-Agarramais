@@ -8,6 +8,7 @@ import { PageHeader, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import RegistrarDinheiro from "../components/RegistrarDinheiro";
 import CampoDinheiro from "../components/CampoDinheiro";
+import { hojeBrasiliaData, partesBrasilia } from "../utils/dataBrasilia";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -53,8 +54,8 @@ const mesReferenciaDoRegistro = (registro) => {
   const inicio = new Date(registro.inicio).getTime();
   const fim = new Date(registro.fim).getTime();
   if (Number.isNaN(inicio)) return "";
-  const meio = new Date(Number.isNaN(fim) ? inicio : (inicio + fim) / 2);
-  return `${meio.getFullYear()}-${pad(meio.getMonth() + 1)}`;
+  const meio = partesBrasilia(Number.isNaN(fim) ? inicio : (inicio + fim) / 2);
+  return `${meio.ano}-${pad(meio.mes)}`;
 };
 
 const nomeDoMes = (anoMes) => {
@@ -90,7 +91,7 @@ const PERIODOS_RAPIDOS = [
     id: "mes-passado",
     label: "Mês passado",
     calcular: () => {
-      const d = new Date();
+      const d = hojeBrasiliaData();
       const m = anoMesDeData(new Date(d.getFullYear(), d.getMonth() - 1, 1));
       return { de: m, ate: m };
     },
@@ -99,7 +100,7 @@ const PERIODOS_RAPIDOS = [
     id: "este-mes",
     label: "Este mês",
     calcular: () => {
-      const m = anoMesDeData(new Date());
+      const m = anoMesDeData(hojeBrasiliaData());
       return { de: m, ate: m };
     },
   },
@@ -107,7 +108,7 @@ const PERIODOS_RAPIDOS = [
     id: "3-meses",
     label: "Últimos 3 meses",
     calcular: () => {
-      const d = new Date();
+      const d = hojeBrasiliaData();
       return {
         de: anoMesDeData(new Date(d.getFullYear(), d.getMonth() - 2, 1)),
         ate: anoMesDeData(d),
@@ -118,7 +119,7 @@ const PERIODOS_RAPIDOS = [
     id: "6-meses",
     label: "Últimos 6 meses",
     calcular: () => {
-      const d = new Date();
+      const d = hojeBrasiliaData();
       return {
         de: anoMesDeData(new Date(d.getFullYear(), d.getMonth() - 5, 1)),
         ate: anoMesDeData(d),
@@ -129,7 +130,7 @@ const PERIODOS_RAPIDOS = [
     id: "este-ano",
     label: "Este ano",
     calcular: () => {
-      const d = new Date();
+      const d = hojeBrasiliaData();
       return { de: `${d.getFullYear()}-01`, ate: anoMesDeData(d) };
     },
   },
@@ -169,7 +170,7 @@ const POR_PAGINA = 30;
 
 // A conferência de duplicados começa em dezembro/2026 (quando o sistema
 // passou a gravar quem registrou). Registros feitos antes não entram.
-const INICIO_CONFERENCIA_DUPLICADOS = new Date(2026, 11, 1);
+const INICIO_CONFERENCIA_DUPLICADOS = new Date("2026-12-01T00:00:00-03:00");
 const entraNaConferencia = (r) =>
   new Date(r.createdAt) >= INICIO_CONFERENCIA_DUPLICADOS;
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import CampoDinheiro from "./CampoDinheiro";
+import { hojeBrasiliaData } from "../utils/dataBrasilia";
 
 const NOMES_MESES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -26,7 +27,7 @@ const RegistrarDinheiro = ({
   onVoltar,
 }) => {
   const obterMesAnteriorPadrao = () => {
-    const hoje = new Date();
+    const hoje = hojeBrasiliaData();
     const mesAnterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
     const ano = mesAnterior.getFullYear();
     const mes = String(mesAnterior.getMonth() + 1).padStart(2, "0");

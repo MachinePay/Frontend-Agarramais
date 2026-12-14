@@ -23,6 +23,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
+import { hojeBrasiliaData, partesBrasilia } from "../utils/dataBrasilia";
 
 const toN = (v) => Number(v || 0);
 
@@ -135,7 +136,7 @@ export function RankingMaquinas() {
   const [dados, setDados] = useState(null);
 
   useEffect(() => {
-    const mesAtual = formatarMesInput(new Date());
+    const mesAtual = formatarMesInput(hojeBrasiliaData());
     const periodoAtual = obterPeriodoDoMes(mesAtual);
     setMesReferencia(mesAtual);
     setDataInicio(periodoAtual?.dataInicio || "");
@@ -495,7 +496,7 @@ export function RankingMaquinas() {
   // quantidade de dias já cobertos no período atual. Reaproveitado pelos
   // três KPIs (Faturamento Total, só Machine Pay, só Fichas).
   const nomeMesAnteriorTexto = periodoAnterior?.dataInicio
-    ? new Date(`${periodoAnterior.dataInicio}T00:00:00`).toLocaleDateString(
+    ? new Date(`${periodoAnterior.dataInicio}T12:00:00`).toLocaleDateString(
         "pt-BR",
         { month: "long", year: "numeric" },
       )
@@ -510,7 +511,7 @@ export function RankingMaquinas() {
 
   const diasConsideradosMesAtual = (() => {
     if (!dataInicio || !dataFim) return 0;
-    const hoje = new Date();
+    const hoje = hojeBrasiliaData();
     const hojeSemHora = new Date(
       hoje.getFullYear(),
       hoje.getMonth(),
@@ -612,7 +613,7 @@ export function RankingMaquinas() {
   );
 
   // ─── Evolução mensal (máquinas e produtos) ─────────────────────────────
-  const anoAtual = new Date().getFullYear();
+  const anoAtual = partesBrasilia().ano;
   const [anoGraficos, setAnoGraficos] = useState(anoAtual);
   const [produtosCatalogo, setProdutosCatalogo] = useState([]);
   const [produtoSelecionado, setProdutoSelecionado] = useState("");
@@ -636,7 +637,7 @@ export function RankingMaquinas() {
     setLoadingMensal(true);
     const isTodas = !lojaSelecionada;
     const mesAtualNoAno =
-      anoGraficos === anoAtual ? new Date().getMonth() + 1 : 12;
+      anoGraficos === anoAtual ? partesBrasilia().mes : 12;
 
     const periodos = Array.from({ length: 12 }, (_, i) => {
       const mes = i + 1;

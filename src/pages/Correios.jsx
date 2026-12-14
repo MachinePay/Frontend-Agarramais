@@ -8,6 +8,7 @@ import {
   ConfirmDialog,
 } from "../components/UIComponents";
 import api from "../services/api";
+import { hojeBrasiliaData } from "../utils/dataBrasilia";
 
 const formatarMoeda = (valor) =>
   Number(valor || 0).toLocaleString("pt-BR", {
@@ -33,7 +34,7 @@ const dataLocal = (data) => {
   return `${ano}-${mes}-${dia}`;
 };
 
-const hoje = new Date();
+const hoje = hojeBrasiliaData();
 const PERIODO_PADRAO = {
   inicio: dataLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
   fim: dataLocal(hoje),
