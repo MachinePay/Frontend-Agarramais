@@ -95,6 +95,7 @@ export const Navbar = memo(function Navbar() {
       label: "Financeiro",
       itens: [
         { to: "/registrar-dinheiro", icon: "💰", label: "Registrar Dinheiro", pode: admin },
+        { to: "/conferencia-dinheiro", icon: "🔎", label: "Conferência de Dinheiro", pode: admin },
         { to: "/machine-pay", icon: "💳", label: "Machine Pay", pode: hasRole("ADMIN", "MACHINEPAY") },
         { to: "/compact-pay", icon: "📟", label: "CompactPay", pode: hasRole("ADMIN", "MACHINEPAY") },
         { to: "/creditos-remotos", icon: "🎟️", label: "Vouchers Remotos", pode: admin },

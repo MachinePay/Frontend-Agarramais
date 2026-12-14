@@ -143,6 +143,9 @@ const SuporteTecnicoDevolucoesPendentes = lazy(() =>
 const BaterPonto = lazy(() =>
   import("./pages/BaterPonto").then((m) => ({ default: m.BaterPonto })),
 );
+const ConferenciaDinheiro = lazy(() =>
+  import("./pages/ConferenciaDinheiro").then((m) => ({ default: m.ConferenciaDinheiro })),
+);
 const ControlePonto = lazy(() =>
   import("./pages/ControlePonto").then((m) => ({ default: m.ControlePonto })),
 );
@@ -527,6 +530,14 @@ function App() {
             element={
               <PrivateRoute paginaDePonto>
                 <BaterPonto />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/conferencia-dinheiro"
+            element={
+              <PrivateRoute adminOnly>
+                <ConferenciaDinheiro />
               </PrivateRoute>
             }
           />
