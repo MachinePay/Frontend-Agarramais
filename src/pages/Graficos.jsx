@@ -11,6 +11,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import { hojeBrasilia, somarDiasBrasilia } from "../utils/dataBrasilia";
+import { partesBrasilia } from "../utils/dataBrasilia";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const NENHUMA_LOJA_VALUE = "";
@@ -69,7 +70,7 @@ export function Graficos() {
   const [dataFim, setDataFim]                 = useState("");
 
   // ── Estado do painel anual ──
-  const anoAtual = new Date().getFullYear();
+  const anoAtual = partesBrasilia().ano;
   const [anoSelecionado, setAnoSelecionado]   = useState(anoAtual);
   const [dadosAnuais, setDadosAnuais]         = useState([]); // array de 12 meses
   const [metricaAnual, setMetricaAnual]       = useState("faturamento"); // faturamento | lucro | custo
@@ -166,8 +167,8 @@ export function Graficos() {
     setDadosAnuais([]);
 
     const isTodas = lojaSelecionada === TODAS_LOJAS_VALUE;
-    const mesAtual = lojaSelecionada ? new Date().getFullYear() === anoSelecionado
-      ? new Date().getMonth() + 1 : 12 : 12;
+    const mesAtual = lojaSelecionada ? partesBrasilia().ano === anoSelecionado
+      ? partesBrasilia().mes : 12 : 12;
 
     // Monta os 12 pares de datas (Jan → Dez)
     const periodos = Array.from({ length: 12 }, (_, i) => {

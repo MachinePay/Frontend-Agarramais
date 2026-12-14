@@ -13,6 +13,7 @@ import {
   PageHeader,
 } from "../components/UIComponents";
 import { ehGestao } from "../utils/cargos";
+import { hojeBrasilia, somarDiasBrasilia } from "../utils/dataBrasilia";
 
 const PRIORIDADES = {
   URGENTE: {
@@ -76,17 +77,9 @@ const FORM_VAZIO = {
 
 // --- Datas ---
 
-const isoLocal = (data) => {
-  const d = new Date(data);
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-};
-const hojeIso = () => isoLocal(new Date());
-const diasAPartirDeHoje = (dias) => {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return isoLocal(d);
-};
+// Dias no horário de Brasília (valha o fuso do aparelho)
+const hojeIso = () => hojeBrasilia();
+const diasAPartirDeHoje = (dias) => somarDiasBrasilia(hojeBrasilia(), dias);
 const diasEntre = (isoA, isoB) =>
   Math.round(
     (new Date(`${isoB}T12:00:00`) - new Date(`${isoA}T12:00:00`)) / 86400000,

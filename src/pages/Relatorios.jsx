@@ -8,6 +8,7 @@ import { PageLoader } from "../components/Loading";
 import { RelatorioTodasLojas } from "../components/RelatorioTodasLojas";
 import { SeletorLojasMultiplo } from "../components/SeletorLojasMultiplo";
 import Swal from "sweetalert2";
+import { fimDiaBrasilia, hojeBrasiliaData, inicioDiaBrasilia } from "../utils/dataBrasilia";
 
 const TODAS_LOJAS_VALUE = "__TODAS_AS_LOJAS__";
 
@@ -93,8 +94,8 @@ export function Relatorios() {
         return inicioA <= fimB && fimA >= inicioB;
       };
 
-      const periodoInicioData = new Date(`${periodoInicio}T00:00:00`);
-      const periodoFimData = new Date(`${periodoFim}T23:59:59`);
+      const periodoInicioData = inicioDiaBrasilia(periodoInicio);
+      const periodoFimData = fimDiaBrasilia(periodoFim);
 
       registros.forEach((registro) => {
         if (!registro.maquinaId) return;
@@ -462,7 +463,7 @@ export function Relatorios() {
   }, [location.search, location.state]);
 
   const definirDatasDefault = () => {
-    const mesAtual = formatarMesInput(new Date());
+    const mesAtual = formatarMesInput(hojeBrasiliaData());
     const periodoPadrao = obterPeriodoDoMes(mesAtual);
 
     setMesReferencia(mesAtual);
@@ -580,7 +581,7 @@ export function Relatorios() {
   };
 
   const aplicarPeriodoRapido = (tipo) => {
-    const hoje = new Date();
+    const hoje = hojeBrasiliaData();
     if (tipo === "mes-atual" || tipo === "mes-passado") {
       const base =
         tipo === "mes-atual"
@@ -600,7 +601,7 @@ export function Relatorios() {
 
   const periodoRapidoAtivo = (() => {
     if (!dataInicio || !dataFim) return "";
-    const hoje = new Date();
+    const hoje = hojeBrasiliaData();
     const fimHoje = formatarDataISO(hoje);
     if (mesReferencia === formatarMesInput(hoje)) return "mes-atual";
     if (
@@ -990,15 +991,8 @@ export function Relatorios() {
       };
     }
 
-    const fimDoPeriodo = new Date(
-      fim.getFullYear(),
-      fim.getMonth(),
-      fim.getDate(),
-      23,
-      59,
-      59,
-      999,
-    );
+    // Fim do último dia em Brasília, valha o fuso do aparelho
+    const fimDoPeriodo = fimDiaBrasilia(dataFim);
 
     if (new Date().getTime() <= fimDoPeriodo.getTime()) {
       return {
@@ -1247,8 +1241,8 @@ export function Relatorios() {
         return;
       }
 
-      const intervaloSelecionadoInicio = new Date(`${dataInicio}T00:00:00`);
-      const intervaloSelecionadoFim = new Date(`${dataFim}T23:59:59`);
+      const intervaloSelecionadoInicio = inicioDiaBrasilia(dataInicio);
+      const intervaloSelecionadoFim = fimDiaBrasilia(dataFim);
 
       const parseDataSegura = (valor) => {
         if (!valor) return null;

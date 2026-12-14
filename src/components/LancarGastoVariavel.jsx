@@ -2,12 +2,9 @@ import React, { useState } from "react";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import CampoDinheiro from "./CampoDinheiro";
+import { hojeBrasilia } from "../utils/dataBrasilia";
 
-const getHojeInputValue = () => {
-  const hoje = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`;
-};
+const getHojeInputValue = () => hojeBrasilia();
 
 export default function LancarGastoVariavel({
   lojas = [],

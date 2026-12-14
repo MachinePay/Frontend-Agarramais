@@ -20,6 +20,7 @@ import {
 
 import Swal from "sweetalert2";
 import { ehEquipeOperacional, ehGestao } from "../utils/cargos";
+import { hojeBrasiliaData, inicioDiaBrasilia, partesBrasilia } from "../utils/dataBrasilia";
 
 export function Dashboard() {
   const navigate = useNavigate();
@@ -122,7 +123,7 @@ export function Dashboard() {
           /(\d{1,2})\s+de\s+([a-z]+)(?:\s+de\s+(\d{4}))?/g,
         ),
       ];
-      const anoAtual = new Date().getFullYear();
+      const anoAtual = partesBrasilia().ano;
 
       if (datas.length < 2) return {};
 
@@ -577,7 +578,8 @@ export function Dashboard() {
 
       // Adicionar requisições de relatórios apenas para ADMIN
       if (isAdmin) {
-        const hoje = new Date();
+        // "Hoje" de Brasília, valha o fuso do aparelho
+        const hoje = hojeBrasiliaData();
         const inicioMesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
         const fimMesAtual = new Date(
           hoje.getFullYear(),
@@ -603,10 +605,12 @@ export function Dashboard() {
         // período pegava o valor cheio do registro mesmo comparando com uma
         // janela parcial).
         const diaComparacao = Math.min(hoje.getDate(), ultimoDiaMesAnterior);
+        // Meio-dia: o nome do mês não muda com o fuso do aparelho
         const inicioMesAnterior = new Date(
           hoje.getFullYear(),
           hoje.getMonth() - 1,
           1,
+          12,
         );
         const fimMesAnterior = new Date(
           hoje.getFullYear(),
@@ -1139,15 +1143,8 @@ export function Dashboard() {
   const valorRegistradoPorMaquinaId = (() => {
     const mapa = new Map();
     const hoje = new Date();
-    const inicioMesAtualData = new Date(
-      hoje.getFullYear(),
-      hoje.getMonth(),
-      1,
-      0,
-      0,
-      0,
-      0,
-    );
+    const { ano: anoHoje, mes: mesHoje } = partesBrasilia(hoje);
+    const inicioMesAtualData = inicioDiaBrasilia(`${anoHoje}-${String(mesHoje).padStart(2, "0")}-01`);
 
     const parseDataSegura = (valor) => {
       if (!valor) return null;

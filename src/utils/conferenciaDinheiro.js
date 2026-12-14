@@ -75,7 +75,8 @@ const reais = (v) => Number(Math.abs(v) || 0).toLocaleString("pt-BR", { style: "
 // Dias entre o fim do mês de referência e o lançamento do fechamento
 export const diasDepoisDoMes = (linha, ano) => {
   if (!linha.lancadoEm) return null;
-  const fimMes = new Date(ano, linha.mes, 1); // dia 1 do mês seguinte, 00:00
+  // dia 1 do mês seguinte, 00:00 em Brasília
+  const fimMes = new Date(`${new Date(Date.UTC(ano, linha.mes, 1)).toISOString().slice(0, 10)}T00:00:00-03:00`);
   return Math.floor((new Date(linha.lancadoEm) - fimMes) / 86400000) + 1;
 };
 

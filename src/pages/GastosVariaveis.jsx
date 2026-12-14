@@ -7,6 +7,7 @@ import { PageHeader, DataTable, AlertBox } from "../components/UIComponents";
 import { PageLoader } from "../components/Loading";
 import LancarGastoVariavel from "../components/LancarGastoVariavel";
 import CampoDinheiro from "../components/CampoDinheiro";
+import { diaBrasilia, hojeBrasilia, partesBrasilia } from "../utils/dataBrasilia";
 
 const formatCurrency = (value) =>
   Number(value || 0).toLocaleString("pt-BR", {
@@ -26,20 +27,17 @@ const formatDateTime = (value) => {
 
 const toDateInputValue = (value) => {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  // Dia em Brasília (o gasto é gravado com hora; o aparelho pode estar em outro fuso)
+  return diaBrasilia(value);
 };
 
 const getPrimeiroDiaMesAtual = () => {
-  const hoje = new Date();
-  return toDateInputValue(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  return `${hojeBrasilia().slice(0, 7)}-01`;
 };
 
 const getUltimoDiaMesAtual = () => {
-  const hoje = new Date();
-  return toDateInputValue(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+  const { ano, mes } = partesBrasilia();
+  return new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
 };
 
 export function GastosVariaveis() {

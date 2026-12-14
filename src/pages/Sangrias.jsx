@@ -5,14 +5,12 @@ import { Footer } from "../components/Footer";
 import { PageHeader } from "../components/UIComponents";
 import CampoDinheiro from "../components/CampoDinheiro";
 import { useAuth } from "../contexts/AuthContext";
+import { momentoDoInputBrasilia, paraInputDataHoraBrasilia } from "../utils/dataBrasilia";
 
 const NOTE_VALUES = [2, 5, 10, 20, 50, 100, 200];
 
-const getNowForDateTimeLocal = () => {
-  const now = new Date();
-  const tzOffset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - tzOffset).toISOString().slice(0, 16);
-};
+// Agora, no horário de Brasília (mesmo com o aparelho em outro fuso)
+const getNowForDateTimeLocal = () => paraInputDataHoraBrasilia(new Date());
 
 const createEmptyNotes = () =>
   NOTE_VALUES.reduce((acc, note) => {
@@ -243,7 +241,7 @@ export function Sangrias() {
       }
 
       const dataHoraIso = isAdmin
-        ? new Date(formData.dataHoraContagem).toISOString()
+        ? (momentoDoInputBrasilia(formData.dataHoraContagem) || new Date()).toISOString()
         : new Date().toISOString();
       const notasObj = NOTE_VALUES.reduce((acc, note) => {
         acc[note] = toNumber(formData.notas[note]);

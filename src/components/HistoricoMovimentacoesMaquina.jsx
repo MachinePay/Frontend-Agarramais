@@ -3,6 +3,7 @@ import Swal from "sweetalert2";
 import api from "../services/api";
 import { Badge } from "./UIComponents";
 import { CampoAdiado } from "./CampoAdiado";
+import { fimDiaBrasilia, inicioDiaBrasilia, paraInputDataHoraBrasilia } from "../utils/dataBrasilia";
 
 // Histórico de movimentações de uma máquina, com edição na própria linha.
 // Usado no Dashboard e nos detalhes da loja (mesma aparência nos dois).
@@ -10,10 +11,8 @@ import { CampoAdiado } from "./CampoAdiado";
 
 const formatarDataHoraParaInput = (valor) => {
   if (!valor) return "";
-  const data = new Date(valor);
-  if (Number.isNaN(data.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}T${pad(data.getHours())}:${pad(data.getMinutes())}`;
+  // Horário de Brasília (o backend lê o texto sem fuso como Brasília)
+  return paraInputDataHoraBrasilia(valor);
 };
 
 const parseNumeroInteiro = (valor, permitirNulo = false) => {
@@ -163,9 +162,9 @@ export function HistoricoMovimentacoesMaquina({
     }
   };
 
-  // Filtra pela data da coleta (a mesma que aparece na tela), no fuso local
-  const inicio = dataInicio ? new Date(`${dataInicio}T00:00:00`) : null;
-  const fim = dataFim ? new Date(`${dataFim}T23:59:59`) : null;
+  // Filtra pela data da coleta (a mesma que aparece na tela), em Brasília
+  const inicio = dataInicio ? inicioDiaBrasilia(dataInicio) : null;
+  const fim = dataFim ? fimDiaBrasilia(dataFim) : null;
   const movimentacoesFiltradas = movimentacoes.filter((mov) => {
     const movData = dataDaMovimentacao(mov);
     if (inicio && movData < inicio) return false;

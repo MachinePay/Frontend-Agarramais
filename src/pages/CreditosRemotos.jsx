@@ -12,6 +12,7 @@ import {
 import { PageLoader } from "../components/Loading";
 import CampoDinheiro from "../components/CampoDinheiro";
 import api from "../services/api";
+import { momentoDoInputBrasilia } from "../utils/dataBrasilia";
 
 const formatarMoeda = (valor) =>
   Number(valor || 0).toLocaleString("pt-BR", {
@@ -283,7 +284,7 @@ export function CreditosRemotos() {
       descricao,
       limite: limite.replace(",", "."),
       quantidade: Number(quantidade),
-      expiraEm: expiraEm ? new Date(expiraEm).toISOString() : null,
+      expiraEm: expiraEm ? momentoDoInputBrasilia(expiraEm)?.toISOString() || null : null,
       maquinaId: escopo === "maquina" ? maquinaId : null,
       lojaIds: escopo === "lojas" ? lojaIds : [],
     });
