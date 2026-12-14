@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
+import { MinhasTarefasLista } from "../components/tarefas/MinhasTarefasLista";
 import { AvisoPontoRegistrado, ConfirmarBatida } from "../components/ConfirmarBatida";
 import {
   TIPOS_BATIDA,
@@ -162,6 +163,11 @@ export function BaterPonto() {
             )}
           </>
         )}
+
+        <section className="mt-10 w-full">
+          <h2 className="mb-3 text-lg font-black">✅ Minhas tarefas</h2>
+          <MinhasTarefasLista escuro />
+        </section>
       </main>
 
       {/* Confirmação (e justificativa se estiver longe da loja) */}
