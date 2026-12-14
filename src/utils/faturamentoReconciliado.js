@@ -19,6 +19,14 @@ const parseDataSegura = (valor) => {
   return Number.isNaN(data.getTime()) ? null : data;
 };
 
+// Limites do período ("AAAA-MM-DD") sempre no horário de Brasília, não no
+// fuso do aparelho. Os registros do Registrar Dinheiro viram o mês às 21:00
+// UTC; num celular num fuso a leste (UTC+4 ou mais), a meia-noite local do
+// dia 1 cai antes disso e o registro do mês anterior inteiro entrava na soma
+// (ex.: novembro aparecia como outubro + novembro).
+const inicioDiaBrasilia = (dataISO) => new Date(`${dataISO}T00:00:00-03:00`);
+const fimDiaBrasilia = (dataISO) => new Date(`${dataISO}T23:59:59.999-03:00`);
+
 const temIntersecaoPeriodo = (inicioA, fimA, inicioB, fimB) => {
   if (!inicioA || !fimA || !inicioB || !fimB) return false;
   return inicioA <= fimB && fimA >= inicioB;
@@ -32,8 +40,8 @@ export const construirMapaValorRegistrado = (
   periodoFim,
 ) => {
   const mapa = new Map();
-  const periodoInicioData = new Date(`${periodoInicio}T00:00:00`);
-  const periodoFimData = new Date(`${periodoFim}T23:59:59`);
+  const periodoInicioData = inicioDiaBrasilia(periodoInicio);
+  const periodoFimData = fimDiaBrasilia(periodoFim);
 
   (registros || []).forEach((registro) => {
     if (!registro.maquinaId) return;
@@ -198,8 +206,8 @@ export const somarValorRegistradoConsolidado = (
   periodoFim,
   lojaId,
 ) => {
-  const periodoInicioData = new Date(`${periodoInicio}T00:00:00`);
-  const periodoFimData = new Date(`${periodoFim}T23:59:59`);
+  const periodoInicioData = inicioDiaBrasilia(periodoInicio);
+  const periodoFimData = fimDiaBrasilia(periodoFim);
 
   return (registros || []).reduce((soma, registro) => {
     if (lojaId && String(registro.lojaId) !== String(lojaId)) {

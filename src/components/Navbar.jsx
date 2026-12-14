@@ -73,6 +73,8 @@ export const Navbar = memo(function Navbar() {
   const itensSoltos = [
     { to: "/", icon: "📊", label: "Dashboard", pode: !comercial },
     { to: "/bater-ponto", icon: "⏱️", label: "Bater ponto", pode: Boolean(usuario?.batePonto) },
+    { to: "/calendario", icon: "📅", label: "Calendário", pode: admin },
+    { to: "/minhas-tarefas", icon: "✅", label: "Minhas tarefas", pode: !admin },
   ].filter((item) => item.pode);
 
   const grupos = [
