@@ -2,9 +2,42 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 
+// Fundo da marca: "cabecinhas de ursinho" (o mesmo desenho da logo) em
+// amarelo sobre o preto, repetidas como padrão.
+const padraoUrsinhos = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'>
+    <g fill='#f2b705'>
+      <circle cx='30' cy='34' r='11'/><circle cx='20' cy='24' r='5'/><circle cx='40' cy='24' r='5'/>
+      <circle cx='90' cy='94' r='11'/><circle cx='80' cy='84' r='5'/><circle cx='100' cy='84' r='5'/>
+      <circle cx='92' cy='30' r='3'/><circle cx='28' cy='92' r='3'/><circle cx='60' cy='62' r='2'/>
+    </g>
+  </svg>`,
+)}")`;
+
+function FundoMarca() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-[0.07]"
+        style={{ backgroundImage: padraoUrsinhos, backgroundSize: "120px 120px" }}
+      />
+      <div
+        aria-hidden="true"
+        className="login-brilho absolute -top-32 -left-32 h-112 w-112 rounded-full bg-primary/30 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="login-brilho login-brilho-atraso absolute -bottom-40 -right-24 h-128 w-128 rounded-full bg-accent-yellow/20 blur-3xl"
+      />
+    </>
+  );
+}
+
 export function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -27,45 +60,69 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-secondary via-background-light to-accent-cream/30 px-4 bg-pattern relative overflow-hidden">
-      {/* Decorative elements */}
-      <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-br from-primary/10 to-transparent rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-tl from-accent-yellow/10 to-transparent rounded-full blur-3xl"></div>
+    <div className="relative min-h-screen overflow-hidden bg-background-dark lg:grid lg:grid-cols-2">
+      <style>{`
+        @keyframes login-flutuar { 0%,100% { transform: translate(0,0) } 50% { transform: translate(24px,18px) } }
+        .login-brilho { animation: login-flutuar 14s ease-in-out infinite; }
+        .login-brilho-atraso { animation-delay: -7s; }
+        @media (prefers-reduced-motion: reduce) { .login-brilho { animation: none; } }
+      `}</style>
 
-      <div className="relative card-gradient max-w-md w-full backdrop-blur-sm">
-        {/* Logo/Header Section */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-primary to-accent-yellow rounded-full shadow-2xl mb-4 transform hover:rotate-12 transition-transform duration-300">
-            <svg
-              className="w-10 h-10 text-white"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-            </svg>
-          </div>
-          <h1 className="text-4xl font-bold mb-2">
-            <span className="text-gradient">Agarra Mais</span>
-          </h1>
-          <p className="text-gray-600 font-medium">
-            Sistema de Gestão de Pelúcias 🧸
-          </p>
-          <div className="mt-2 inline-block bg-gradient-to-r from-primary/10 to-accent-yellow/10 px-4 py-1 rounded-full">
-            <p className="text-sm text-gray-700">
-              Controle seu estoque com facilidade
-            </p>
-          </div>
+      {/* Painel da marca (computador) / fundo (celular) */}
+      <section className="absolute inset-0 lg:relative lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <FundoMarca />
+
+        <div className="relative hidden items-center gap-3 lg:flex">
+          <img src="/LogoAGarramais.png" alt="" className="h-10 w-10 rounded-full" />
+          <span className="text-lg font-bold text-white">Agarra Mais</span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && (
-            <div className="alert-error animate-pulse">
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-5 h-5"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
+        <div className="relative hidden max-w-md lg:block">
+          <img
+            src="/LogoAGarramais.png"
+            alt="Agarra Mais"
+            className="mb-8 h-28 w-28 rounded-full shadow-[0_0_60px_rgba(242,183,5,0.35)] ring-4 ring-accent-yellow/30"
+          />
+          <h2 className="text-4xl font-extrabold leading-tight text-white">
+            Suas máquinas, lojas e estoque{" "}
+            <span className="text-accent-yellow">num lugar só.</span>
+          </h2>
+          <ul className="mt-8 space-y-3 text-gray-300">
+            <li className="flex items-center gap-3">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-yellow/15">🧸</span>
+              Estoque de pelúcias das lojas e das máquinas
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-yellow/15">📦</span>
+              Movimentações e histórico de cada máquina
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-yellow/15">💰</span>
+              Faturamento e relatórios em tempo real
+            </li>
+          </ul>
+        </div>
+
+        <p className="relative hidden text-xs text-gray-500 lg:block">Made by Selfmachine</p>
+      </section>
+
+      {/* Formulário */}
+      <section className="relative flex min-h-screen items-center justify-center px-4 py-10 lg:bg-background-light">
+        <div className="w-full max-w-md rounded-3xl bg-white/95 p-8 shadow-2xl backdrop-blur sm:p-10 lg:bg-white lg:shadow-xl">
+          <div className="mb-8 text-center lg:text-left">
+            <img
+              src="/LogoAGarramais.png"
+              alt="Agarra Mais"
+              className="mx-auto mb-4 h-20 w-20 rounded-full shadow-lg lg:hidden"
+            />
+            <h1 className="text-3xl font-extrabold text-gray-900">Bem-vindo de volta 👋</h1>
+            <p className="mt-2 text-gray-500">Entre para gerenciar a Agarra Mais</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && (
+              <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                   <path
                     fillRule="evenodd"
                     d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
@@ -74,138 +131,94 @@ export function Login() {
                 </svg>
                 <span>{error}</span>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="block text-sm font-semibold text-gray-700 flex items-center gap-2"
-            >
-              <svg
-                className="w-4 h-4 text-primary"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-              </svg>
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field"
-              placeholder="seu@email.com"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label
-              htmlFor="senha"
-              className="block text-sm font-semibold text-gray-700 flex items-center gap-2"
-            >
-              <svg
-                className="w-4 h-4 text-primary"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
-                  clipRule="evenodd"
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-gray-700">
+                Email
+              </label>
+              <div className="relative">
+                <svg className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
+                  <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
+                </svg>
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-4 text-gray-900 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+                  placeholder="seu@email.com"
+                  required
                 />
-              </svg>
-              Senha
-            </label>
-            <input
-              id="senha"
-              type="password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              className="input-field"
-              placeholder="••••••••"
-              required
-            />
-          </div>
+              </div>
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <>
-                <div className="spinner w-5 h-5"></div>
-                Entrando...
-              </>
-            ) : (
-              <>
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
+            <div>
+              <label htmlFor="senha" className="mb-1.5 block text-sm font-semibold text-gray-700">
+                Senha
+              </label>
+              <div className="relative">
+                <svg className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
                   <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"
+                    fillRule="evenodd"
+                    d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                    clipRule="evenodd"
                   />
                 </svg>
-                Entrar
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="mt-8 text-center">
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-white text-gray-500 rounded-full">
-                ou
-              </span>
-            </div>
-          </div>
-
-          <p className="mt-4 text-sm text-gray-600">
-            Não tem uma conta?{" "}
-            <Link
-              to="/registrar"
-              className="font-bold text-primary hover:text-accent-yellow transition-colors inline-flex items-center gap-1"
-            >
-              Registre-se aqui
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 7l5 5m0 0l-5 5m5-5H6"
+                <input
+                  id="senha"
+                  type={mostrarSenha ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-20 text-gray-900 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+                  placeholder="••••••••"
+                  required
                 />
-              </svg>
+                <button
+                  type="button"
+                  onClick={() => setMostrarSenha((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                  aria-label={mostrarSenha ? "Esconder senha" : "Mostrar senha"}
+                >
+                  {mostrarSenha ? "Esconder" : "Mostrar"}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 font-bold text-gray-900 shadow-lg shadow-primary/30 transition hover:-translate-y-0.5 hover:bg-accent-yellow hover:shadow-xl hover:shadow-primary/40 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <div className="spinner h-5 w-5"></div>
+                  Entrando...
+                </>
+              ) : (
+                <>
+                  Entrar
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-8 text-center text-sm text-gray-600">
+            Não tem uma conta?{" "}
+            <Link to="/registrar" className="font-bold text-primary transition-colors hover:text-amber-600">
+              Registre-se aqui
             </Link>
           </p>
-        </div>
 
-        {/* Footer decorativo */}
-        <div className="mt-6 pt-6 border-t border-gray-200 text-center">
-          <p className="text-xs text-gray-500">
-            Made by Selfmachine
-          </p>
+          <p className="mt-6 text-center text-xs text-gray-400 lg:hidden">Made by Selfmachine</p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
