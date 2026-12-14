@@ -88,7 +88,39 @@ export function FeriasPonto() {
   }, [dados]);
   const nomeDe = useMemo(() => new Map((dados?.funcionarios || []).map((f) => [f.usuario.id, f.usuario.nome])), [dados]);
 
-  const doCalendario = (dados?.lancamentos || []).filter((l) => l.calendario === calendario);
+  // "Já usadas antes do sistema" aparecem só nos cartões do saldo
+  const doCalendario = (dados?.lancamentos || []).filter((l) => l.calendario === calendario && l.tipo !== "JA_USADO");
+
+  const marcarJaUsadas = async (usuario, periodos) => {
+    const dias = periodos.reduce((t, p) => t + p.saldo, 0);
+    const quais = periodos.map((p) => `${dataBr(p.inicio)} – ${dataBr(p.fim)}`).join("\n");
+    if (
+      !window.confirm(
+        `Marcar como já usadas (antes do sistema) as férias de ${usuario.nome}?\n\n${quais}\n\n${dias} dia(s) saem do saldo. Não vai para a contabilidade nem para o ponto. Dá para desfazer.`,
+      )
+    )
+      return;
+    try {
+      await api.post("/ponto/admin/ferias/ja-usadas", { usuarioId: usuario.id, periodos: periodos.map((p) => p.inicio) });
+      carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e, "Erro ao marcar as férias"));
+    }
+  };
+
+  const desfazerJaUsadas = async (usuario, periodo) => {
+    const lancamento = (dados?.lancamentos || []).find(
+      (l) => l.usuarioId === usuario.id && l.tipo === "JA_USADO" && l.periodoInicio === periodo.inicio,
+    );
+    if (!lancamento) return;
+    if (!window.confirm(`Desfazer o "já usou" de ${usuario.nome} (${dataBr(periodo.inicio)} – ${dataBr(periodo.fim)})? Os ${lancamento.dias} dia(s) voltam para o saldo.`)) return;
+    try {
+      await api.delete(`/ponto/admin/ferias/${lancamento.id}`);
+      carregar();
+    } catch (e) {
+      setErro(mensagemDeErro(e, "Erro ao desfazer"));
+    }
+  };
 
   const remover = async (lancamento) => {
     const quem = nomeDe.get(lancamento.usuarioId) || "";
@@ -166,7 +198,12 @@ export function FeriasPonto() {
           />
 
           {calendario === "CONTABIL" ? (
-            <SaldosContabeis funcionarios={dados.funcionarios} aoLancar={(usuarioId) => setLancando({ usuarioId })} />
+            <SaldosContabeis
+              funcionarios={dados.funcionarios}
+              aoLancar={(usuarioId) => setLancando({ usuarioId })}
+              aoMarcarJaUsadas={marcarJaUsadas}
+              aoDesfazerJaUsadas={desfazerJaUsadas}
+            />
           ) : (
             <ResumoInformal funcionarios={dados.funcionarios} lancamentos={doCalendario} hoje={dados.hoje} />
           )}
@@ -262,13 +299,14 @@ function CalendarioMes({ mes, aoMudarMes, hoje, lancamentos, corDe, nomeDe, aoCl
 }
 
 // Contábil: admissão e saldo de cada período aquisitivo
-function SaldosContabeis({ funcionarios, aoLancar }) {
+function SaldosContabeis({ funcionarios, aoLancar, aoMarcarJaUsadas, aoDesfazerJaUsadas }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       <div className="border-b border-gray-100 px-4 py-3">
         <h3 className="font-black text-gray-900">Saldo de férias por funcionário</h3>
         <p className="text-xs text-gray-500">
           O período aquisitivo conta da admissão. Depois de completar, a empresa tem 12 meses para dar as férias (passou disso, paga em dobro).
+          Férias que já foram tiradas antes de usar o sistema: clique em <b>✓ já usou</b> no período (ou em “marcar vencidos como já usados”).
         </p>
       </div>
       <ul className="divide-y divide-gray-100">
@@ -301,14 +339,47 @@ function SaldosContabeis({ funcionarios, aoLancar }) {
                     <p className="mt-1 text-gray-600">
                       Saldo <b className="text-gray-900">{p.saldo} dias</b> · tirou {p.gozados} · vendeu {p.vendidos}
                     </p>
-                    {p.situacao !== "QUITADO" && <p className="text-gray-400">Tirar até {dataBr(p.limite)}</p>}
+                    {p.jaUsados > 0 && (
+                      <p className="text-sky-700">
+                        ✓ {p.jaUsados} dia(s) já usados antes do sistema ·{" "}
+                        <button type="button" onClick={() => aoDesfazerJaUsadas(usuario, p)} className="font-semibold text-gray-500 hover:underline">
+                          desfazer
+                        </button>
+                      </p>
+                    )}
+                    {p.situacao !== "QUITADO" && (
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-gray-400">Tirar até {dataBr(p.limite)}</p>
+                        {p.situacao !== "ADQUIRINDO" && (
+                          <button
+                            type="button"
+                            onClick={() => aoMarcarJaUsadas(usuario, [p])}
+                            className="rounded-md bg-sky-50 px-2 py-0.5 font-bold text-sky-700 hover:bg-sky-100"
+                            title="Essas férias já foram tiradas antes de usar o sistema"
+                          >
+                            ✓ já usou
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
             </div>
             {usuario.dataAdmissao && (
-              <button type="button" onClick={() => aoLancar(usuario.id)} className="self-start text-xs font-semibold text-amber-600 hover:underline">
-                + lançar
-              </button>
+              <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
+                <button type="button" onClick={() => aoLancar(usuario.id)} className="text-xs font-semibold text-amber-600 hover:underline">
+                  + lançar
+                </button>
+                {periodos.filter((p) => p.situacao === "VENCIDO").length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => aoMarcarJaUsadas(usuario, periodos.filter((p) => p.situacao === "VENCIDO"))}
+                    className="text-xs font-semibold text-sky-700 hover:underline"
+                  >
+                    ✓ marcar vencidos como já usados ({periodos.filter((p) => p.situacao === "VENCIDO").length})
+                  </button>
+                )}
+              </div>
             )}
           </li>
         ))}
@@ -615,7 +686,7 @@ function ModalFerias({ inicial, funcionarios, aoFechar, aoSalvar }) {
 // Exporta as férias contábeis (planilha ou PDF) com tudo que a contabilidade
 // precisa: período aquisitivo, prazo, datas, aviso, pagamento e saldo
 function ModalExportar({ dados, aoFechar }) {
-  const anos = [...new Set(dados.lancamentos.filter((l) => l.calendario === "CONTABIL").map((l) => (l.dataInicio || l.createdAt).slice(0, 4)))].sort().reverse();
+  const anos = [...new Set(dados.lancamentos.filter((l) => l.calendario === "CONTABIL" && l.tipo !== "JA_USADO").map((l) => (l.dataInicio || l.createdAt).slice(0, 4)))].sort().reverse();
   const [ano, setAno] = useState(anos[0] || dados.hoje.slice(0, 4));
 
   const montar = () => {
@@ -636,7 +707,7 @@ function ModalExportar({ dados, aoFechar }) {
       "Observação",
     ];
     const linhas = dados.lancamentos
-      .filter((l) => l.calendario === "CONTABIL" && (ano === "todos" || (l.dataInicio || l.createdAt).startsWith(ano)))
+      .filter((l) => l.calendario === "CONTABIL" && l.tipo !== "JA_USADO" && (ano === "todos" || (l.dataInicio || l.createdAt).startsWith(ano)))
       .map((l) => {
         const f = nome.get(l.usuarioId);
         const p = f?.periodos.find((x) => x.inicio === l.periodoInicio);
