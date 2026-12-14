@@ -448,6 +448,37 @@ export function Dashboard() {
     ],
   );
 
+  // Alerta de máquina: abre Movimentações com a loja e a máquina já abertas.
+  const abrirAlertaMaquina = (alerta) => {
+    const maquinaId = alerta?.maquina?.id;
+    if (!maquinaId) return;
+    const lojaId = alerta?.maquina?.lojaId;
+    const params = new URLSearchParams({
+      abrirFormulario: "true",
+      modo: "nova_movimentacao",
+      maquinaId: String(maquinaId),
+    });
+    if (lojaId) params.set("lojaId", String(lojaId));
+    navigate(`/movimentacoes?${params}`, {
+      state: {
+        lojaId: lojaId ? String(lojaId) : "",
+        maquinaId: String(maquinaId),
+        abrirFormulario: true,
+        modo: "nova_movimentacao",
+        origem: "alerta-estoque",
+      },
+    });
+  };
+
+  // Alerta de estoque da loja: abre o Estoque com a loja selecionada.
+  const abrirAlertaEstoqueLoja = (alerta) => {
+    if (!alerta?.lojaId) {
+      navigate("/estoque");
+      return;
+    }
+    navigate(`/estoque?lojaId=${encodeURIComponent(alerta.lojaId)}`);
+  };
+
   const iniciarEscutaAssistente = useCallback(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2171,7 +2202,17 @@ export function Dashboard() {
               {stats.alertas.slice(0, 5).map((alerta, index) => (
                 <div
                   key={index}
-                  className={`p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
+                  role="button"
+                  tabIndex={0}
+                  title="Abrir movimentações desta máquina"
+                  onClick={() => abrirAlertaMaquina(alerta)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      abrirAlertaMaquina(alerta);
+                    }
+                  }}
+                  className={`cursor-pointer p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
                     alerta.nivelAlerta === "CRÍTICO"
                       ? "bg-linear-to-r from-red-50 to-red-100/50 border-red-500 shadow-red-100 shadow-md"
                       : alerta.nivelAlerta === "ALTO"
@@ -2257,7 +2298,17 @@ export function Dashboard() {
                 {stats.alertas.slice(5).map((alerta, index) => (
                   <div
                     key={index}
-                    className={`p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
+                    role="button"
+                    tabIndex={0}
+                    title="Abrir movimentações desta máquina"
+                    onClick={() => abrirAlertaMaquina(alerta)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        abrirAlertaMaquina(alerta);
+                      }
+                    }}
+                    className={`cursor-pointer p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
                       alerta.nivelAlerta === "CRÍTICO"
                         ? "bg-linear-to-r from-red-50 to-red-100/50 border-red-500 shadow-red-100 shadow-md"
                         : alerta.nivelAlerta === "ALTO"
@@ -2372,7 +2423,17 @@ export function Dashboard() {
                 return (
                   <div
                     key={`${alerta.lojaId}-${alerta.produtoId}-${index}`}
-                    className={`p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
+                    role="button"
+                    tabIndex={0}
+                    title="Abrir estoque desta loja"
+                    onClick={() => abrirAlertaEstoqueLoja(alerta)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        abrirAlertaEstoqueLoja(alerta);
+                      }
+                    }}
+                    className={`cursor-pointer p-5 rounded-xl border-l-4 transition-all duration-200 hover:scale-[1.02] ${
                       nivelAlerta === "CRÍTICO"
                         ? "bg-linear-to-r from-red-50 to-red-100/50 border-red-500 shadow-red-100 shadow-md"
                         : nivelAlerta === "ALTO"
