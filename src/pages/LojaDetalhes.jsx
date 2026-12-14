@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
@@ -125,6 +125,25 @@ export function LojaDetalhes() {
       }, 50);
     }
   };
+
+  // Vindo de um alerta do Dashboard (/lojas/:id?maquinaId=...): já abre o
+  // histórico de movimentações dessa máquina.
+  const [searchParams] = useSearchParams();
+  const maquinaIdUrl = searchParams.get("maquinaId");
+  const maquinaUrlAbertaRef = useRef(null);
+  useEffect(() => {
+    if (loading || !maquinaIdUrl) return;
+    if (maquinaUrlAbertaRef.current === maquinaIdUrl) return;
+    const maquina = maquinas.find((m) => String(m.id) === String(maquinaIdUrl));
+    if (!maquina) return;
+    maquinaUrlAbertaRef.current = maquinaIdUrl;
+    setMaquinaSelecionada(maquina);
+    carregarMovimentacoes(maquina.id);
+    setTimeout(() => {
+      historicoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, maquinas, maquinaIdUrl]);
 
   if (loading) return <PageLoader />;
   if (error || !loja) {
