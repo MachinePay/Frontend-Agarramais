@@ -8,11 +8,13 @@ import { FuncionarioMes } from "./ponto/FuncionarioMes";
 import { LocaisPonto } from "./ponto/LocaisPonto";
 import { PagamentoPonto } from "./ponto/PagamentoPonto";
 import { FeriadosPonto } from "./ponto/FeriadosPonto";
+import { FeriasPonto } from "./ponto/FeriasPonto";
 
 const ABAS = [
   { chave: "agora", rotulo: "🟢 Agora" },
   { chave: "mes", rotulo: "📅 Mês" },
   { chave: "pagamento", rotulo: "💸 Pagamento" },
+  { chave: "ferias", rotulo: "🏖️ Férias" },
   { chave: "feriados", rotulo: "🎉 Feriados" },
   { chave: "locais", rotulo: "📍 Lojas" },
 ];
@@ -77,6 +79,7 @@ export function ControlePonto() {
                 aoFecharEditor={() => ir({ editar: null })}
               />
             )}
+            {aba === "ferias" && <FeriasPonto />}
             {aba === "feriados" && <FeriadosPonto />}
             {aba === "locais" && <LocaisPonto />}
           </>

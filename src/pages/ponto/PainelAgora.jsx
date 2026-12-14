@@ -165,6 +165,8 @@ function CartaoFuncionario({ item, agora, agoraServidor, aoAbrir }) {
     detalhe = "A jornada ficou aberta. Abra para lançar a saída.";
   } else if (item.status === "AGUARDANDO") {
     detalhe = usuario.horarioEntrada ? `Entrada prevista às ${usuario.horarioEntrada}` : "Ainda não bateu hoje";
+  } else if (item.status === "FERIAS") {
+    detalhe = "De férias hoje";
   } else if (item.status === "FOLGA") {
     detalhe = "Dia de folga pela escala";
   }

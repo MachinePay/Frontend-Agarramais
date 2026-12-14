@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
@@ -48,7 +48,9 @@ export function Estoque() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
-  const [lojaId, setLojaId] = useState("");
+  const [searchParams] = useSearchParams();
+  // Vindo de um alerta do Dashboard: /estoque?lojaId=...
+  const [lojaId, setLojaId] = useState(() => searchParams.get("lojaId") || "");
   const [filtro, setFiltro] = useState("todos"); // todos | repor | zerados
   const [atualizadoEm, setAtualizadoEm] = useState(null);
 
@@ -99,7 +101,7 @@ export function Estoque() {
     return [...mapa.values()].sort((a, b) => a.produto.nome.localeCompare(b.produto.nome, "pt-BR"));
   }, [lojas, estoques]);
 
-  const lojasVisiveis = lojaId ? lojas.filter((l) => l.id === lojaId) : lojas;
+  const lojasVisiveis = lojaId ? lojas.filter((l) => String(l.id) === String(lojaId)) : lojas;
 
   const resumo = useMemo(() => {
     let unidades = 0;
