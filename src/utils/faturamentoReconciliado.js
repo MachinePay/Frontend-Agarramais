@@ -1,4 +1,8 @@
-import { partesBrasilia } from "./dataBrasilia.js";
+import {
+  fimDiaBrasilia,
+  inicioDiaBrasilia,
+  partesBrasilia,
+} from "./dataBrasilia.js";
 
 // Reconcilia o faturamento "de verdade" de cada máquina num período,
 // priorizando o dinheiro que a Machine Pay (ou a CompactPay, nas máquinas
@@ -21,13 +25,11 @@ const parseDataSegura = (valor) => {
   return Number.isNaN(data.getTime()) ? null : data;
 };
 
-// Limites do período ("AAAA-MM-DD") sempre no horário de Brasília, não no
-// fuso do aparelho. Os registros do Registrar Dinheiro viram o mês às 21:00
-// UTC; num celular num fuso a leste (UTC+4 ou mais), a meia-noite local do
-// dia 1 cai antes disso e o registro do mês anterior inteiro entrava na soma
-// (ex.: novembro aparecia como outubro + novembro).
-const inicioDiaBrasilia = (dataISO) => new Date(`${dataISO}T00:00:00-03:00`);
-const fimDiaBrasilia = (dataISO) => new Date(`${dataISO}T23:59:59.999-03:00`);
+// Os limites do período ("AAAA-MM-DD") usam inicioDiaBrasilia/fimDiaBrasilia,
+// não o fuso do aparelho. Os registros do Registrar Dinheiro viram o mês às
+// 21:00 UTC; num celular num fuso a leste (UTC+4 ou mais), a meia-noite local
+// do dia 1 cai antes disso e o registro do mês anterior inteiro entrava na
+// soma (ex.: novembro aparecia como outubro + novembro).
 
 const temIntersecaoPeriodo = (inicioA, fimA, inicioB, fimB) => {
   if (!inicioA || !fimA || !inicioB || !fimB) return false;
