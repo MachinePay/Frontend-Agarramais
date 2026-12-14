@@ -222,10 +222,12 @@ function CartaoStatus({ dados, agora }) {
 
   return (
     <div className="w-full rounded-3xl bg-white/10 border border-white/20 p-6 text-center">
-      <p className="text-4xl">{status === "FOLGA" ? "😴" : "⏱️"}</p>
-      <p className="text-2xl font-black mt-1">{status === "FOLGA" ? "Hoje é sua folga" : "Fora do expediente"}</p>
+      <p className="text-4xl">{status === "FERIAS" ? "🏖️" : status === "FOLGA" ? "😴" : "⏱️"}</p>
+      <p className="text-2xl font-black mt-1">
+        {status === "FERIAS" ? "Você está de férias" : status === "FOLGA" ? "Hoje é sua folga" : "Fora do expediente"}
+      </p>
       <p className="text-sm text-slate-300 mt-1">
-        {status === "FOLGA" ? "Se veio trabalhar, bata a entrada." : "Bata a entrada para começar."}
+        {status === "FOLGA" || status === "FERIAS" ? "Se veio trabalhar, bata a entrada." : "Bata a entrada para começar."}
       </p>
     </div>
   );

@@ -19,8 +19,9 @@ export const STATUS_AGORA = {
   AGUARDANDO: { rotulo: "Ainda não chegou", icone: "⏳", fundo: "bg-slate-50 border-slate-200", texto: "text-slate-600", ponto: "bg-slate-400" },
   ENCERROU: { rotulo: "Encerrou o dia", icone: "✅", fundo: "bg-gray-50 border-gray-200", texto: "text-gray-600", ponto: "bg-gray-400" },
   FOLGA: { rotulo: "Folga", icone: "😴", fundo: "bg-indigo-50 border-indigo-200", texto: "text-indigo-600", ponto: "bg-indigo-300" },
+  FERIAS: { rotulo: "Férias", icone: "🏖️", fundo: "bg-cyan-50 border-cyan-200", texto: "text-cyan-700", ponto: "bg-cyan-400" },
 };
-export const ORDEM_STATUS = ["ATRASADO", "PENDENTE", "ALMOCO", "TRABALHANDO", "AGUARDANDO", "ENCERROU", "FOLGA"];
+export const ORDEM_STATUS = ["ATRASADO", "PENDENTE", "ALMOCO", "TRABALHANDO", "AGUARDANDO", "ENCERROU", "FOLGA", "FERIAS"];
 
 // Situação de cada dia (espelho do mês)
 export const SITUACAO_DIA = {
@@ -30,6 +31,7 @@ export const SITUACAO_DIA = {
   FALTA: { rotulo: "Falta", classe: "bg-rose-100 text-rose-800" },
   AGUARDANDO: { rotulo: "Hoje", classe: "bg-slate-100 text-slate-600" },
   FOLGA: { rotulo: "Folga", classe: "bg-indigo-50 text-indigo-500" },
+  FERIAS: { rotulo: "Férias", classe: "bg-cyan-100 text-cyan-800" },
   FERIADO: { rotulo: "Feriado", classe: "bg-purple-100 text-purple-700" },
   FUTURO: { rotulo: "", classe: "" },
   SEM_CADASTRO: { rotulo: "—", classe: "text-gray-400" },

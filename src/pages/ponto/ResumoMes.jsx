@@ -127,7 +127,10 @@ export function ResumoMes({ mes, aoMudarMes, aoAbrir }) {
                   <tr key={usuario.id} onClick={() => aoAbrir(usuario.id)} className="cursor-pointer hover:bg-gray-50">
                     <td className="px-4 py-3">
                       <p className="font-bold text-gray-900">{usuario.nome}</p>
-                      <p className="text-xs text-gray-500">{t.diasTrabalhados} dia(s) trabalhado(s)</p>
+                      <p className="text-xs text-gray-500">
+                        {t.diasTrabalhados} dia(s) trabalhado(s)
+                        {t.diasFerias ? <span className="text-cyan-700"> · 🏖️ {t.diasFerias} de férias</span> : null}
+                      </p>
                     </td>
                     <td className="px-4 py-3 min-w-48">
                       <p className="font-semibold text-gray-800">

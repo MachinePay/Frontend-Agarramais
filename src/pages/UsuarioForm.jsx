@@ -21,6 +21,7 @@ export function UsuarioForm() {
     senha: "",
     confirmarSenha: "",
     telefone: "",
+    dataAdmissao: "",
     role: "OPERADOR",
     lojasPermitidas: [],
     machinePayPermitidos: [],
@@ -59,6 +60,7 @@ export function UsuarioForm() {
         senha: "",
         confirmarSenha: "",
         telefone: usuario.telefone || "",
+        dataAdmissao: usuario.dataAdmissao || "",
         role: usuario.role,
         lojasPermitidas: usuario.permissoesLojas?.map((p) => p.lojaId) || [],
         machinePayPermitidos:
@@ -176,6 +178,7 @@ export function UsuarioForm() {
             ? formData.machinePayPermitidos
             : [],
         batePonto: Boolean(formData.batePonto),
+        dataAdmissao: formData.dataAdmissao || null,
         ...(ehPonto
           ? {
               jornadaDiariaMinutos: calcularJornada(formData.horarioEntrada, formData.horarioSaida, formData.almocoMinutos),
@@ -294,6 +297,21 @@ export function UsuarioForm() {
                     className="input-field"
                     placeholder="(11) 99999-9999"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Data de admissão
+                  </label>
+                  <input
+                    type="date"
+                    name="dataAdmissao"
+                    value={formData.dataAdmissao}
+                    onChange={handleChange}
+                    max={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)}
+                    className="input-field"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">Base das férias: 30 dias a cada 12 meses a partir desta data.</p>
                 </div>
               </div>
             </div>
