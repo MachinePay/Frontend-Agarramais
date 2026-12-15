@@ -147,13 +147,15 @@ function Lcd({ texto, grande = false }) {
   );
 }
 
-// Nível de fichas no hopper (tanque). A barra é desenhada ao contrário do
-// número: 40% mostra a barra com 60% de altura (pedido do usuário).
+// Nível de fichas no hopper (tanque). A barra, a cor e o texto seguem o
+// contrário do número da Blynk: 40% mostra a barra com 60% de altura, e a
+// cor/texto vêm desses 60% (pedido do usuário).
 function Tanque({ nivel }) {
   const v = Math.max(0, Math.min(100, Number(nivel || 0)));
   const alturaBarra = 100 - v;
-  const cor = v < 20 ? "bg-red-500" : v < 40 ? "bg-amber-400" : "bg-emerald-500";
-  const texto = v < 20 ? "Baixo" : v < 40 ? "Médio" : "Bom";
+  const cor =
+    alturaBarra < 20 ? "bg-red-500" : alturaBarra < 40 ? "bg-amber-400" : "bg-emerald-500";
+  const texto = alturaBarra < 20 ? "Baixo" : alturaBarra < 40 ? "Médio" : "Bom";
   return (
     <div className="flex items-center gap-2" title={`Nível do hopper: ${v}%`}>
       <div className="relative h-12 w-6 overflow-hidden rounded-md border-2 border-gray-300 bg-gray-100">
