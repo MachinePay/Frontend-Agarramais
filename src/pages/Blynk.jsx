@@ -147,15 +147,17 @@ function Lcd({ texto, grande = false }) {
   );
 }
 
-// Nível de fichas no hopper (tanque)
+// Nível de fichas no hopper (tanque). A barra é desenhada ao contrário do
+// número: 40% mostra a barra com 60% de altura (pedido do usuário).
 function Tanque({ nivel }) {
   const v = Math.max(0, Math.min(100, Number(nivel || 0)));
+  const alturaBarra = 100 - v;
   const cor = v < 20 ? "bg-red-500" : v < 40 ? "bg-amber-400" : "bg-emerald-500";
   const texto = v < 20 ? "Baixo" : v < 40 ? "Médio" : "Bom";
   return (
     <div className="flex items-center gap-2" title={`Nível do hopper: ${v}%`}>
       <div className="relative h-12 w-6 overflow-hidden rounded-md border-2 border-gray-300 bg-gray-100">
-        <div className={`absolute bottom-0 left-0 right-0 ${cor} transition-all duration-1000`} style={{ height: `${v}%` }} />
+        <div className={`absolute bottom-0 left-0 right-0 ${cor} transition-all duration-1000`} style={{ height: `${alturaBarra}%` }} />
       </div>
       <div className="leading-tight">
         <div className="text-sm font-bold text-gray-800">{v}%</div>
