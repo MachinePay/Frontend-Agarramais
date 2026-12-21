@@ -4,9 +4,11 @@ import api from "../services/api";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageHeader, AlertBox } from "../components/UIComponents";
+import { AjusteEstoqueModal } from "../components/AjusteEstoqueModal";
 
-// Estoque das lojas, só para ver: o que cada loja tem agora e o que precisa
-// repor. Admin e operador chefe. Editar continua em "Editar loja".
+// Estoque das lojas: o que cada loja tem agora e o que precisa repor. Admin e
+// operador chefe. Com uma loja escolhida dá para enviar ou tirar produto; o
+// mínimo e a edição completa continuam em "Editar loja".
 
 const normalizar = (texto) =>
   String(texto || "")
@@ -53,6 +55,9 @@ export function Estoque() {
   const [lojaId, setLojaId] = useState(() => searchParams.get("lojaId") || "");
   const [filtro, setFiltro] = useState("todos"); // todos | repor | zerados
   const [atualizadoEm, setAtualizadoEm] = useState(null);
+  const [catalogo, setCatalogo] = useState([]); // produtos ativos, para enviar um novo
+  const [ajuste, setAjuste] = useState(null); // { tipo, produto?, quantidadeAtual? }
+  const [sucesso, setSucesso] = useState("");
 
   const carregar = async () => {
     setCarregando(true);
@@ -83,7 +88,25 @@ export function Estoque() {
 
   useEffect(() => {
     carregar();
+    api
+      .get("/produtos")
+      .then((r) => setCatalogo(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setCatalogo([]));
   }, []);
+
+  // Depois de enviar/tirar: recarrega só a loja mexida, sem piscar a tela
+  const aoSalvarAjuste = async (idLoja, mensagem) => {
+    setAjuste(null);
+    setErro("");
+    setSucesso(mensagem);
+    try {
+      const { data } = await api.get(`/estoque-lojas/${idLoja}`);
+      setEstoques((antes) => ({ ...antes, [idLoja]: Array.isArray(data) ? data : [] }));
+      setAtualizadoEm(new Date());
+    } catch {
+      setErro("O lançamento foi salvo, mas a lista não atualizou. Clique em Atualizar.");
+    }
+  };
 
   // Uma linha por produto, com a quantidade de cada loja
   const produtos = useMemo(() => {
@@ -133,6 +156,13 @@ export function Estoque() {
 
   const umaLoja = lojasVisiveis.length === 1 ? lojasVisiveis[0] : null;
 
+  // Produtos que a loja escolhida ainda não tem. Se o estoque dela não
+  // carregou, não dá para saber: não oferece nenhum.
+  const itensDaLoja = umaLoja ? estoques[umaLoja.id] : null;
+  const foraDaLoja = itensDaLoja
+    ? catalogo.filter((p) => !itensDaLoja.some((i) => i.produtoId === p.id))
+    : [];
+
   const Card = ({ titulo, valor, detalhe, cor, ativo, aoClicar }) => (
     <button
       type="button"
@@ -164,6 +194,7 @@ export function Estoque() {
         />
 
         {erro && <AlertBox type="error" message={erro} onClose={() => setErro("")} />}
+        {sucesso && <AlertBox type="success" message={sucesso} onClose={() => setSucesso("")} />}
 
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card
@@ -232,6 +263,14 @@ export function Estoque() {
           </div>
         </div>
 
+        {!carregando && umaLoja && foraDaLoja.length > 0 && (
+          <div className="mb-4 flex justify-end">
+            <button type="button" onClick={() => setAjuste({ tipo: "entrada" })} className="btn-secondary px-4 py-2 text-sm">
+              ➕ Enviar produto que a loja não tem
+            </button>
+          </div>
+        )}
+
         {carregando ? (
           <div className="space-y-2">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -255,7 +294,7 @@ export function Estoque() {
               {linhas.map((p) => {
                 const c = p.porLoja[umaLoja.id];
                 return (
-                  <li key={p.produto.id} className="flex items-center gap-3 px-4 py-3">
+                  <li key={p.produto.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <span className="text-2xl" aria-hidden="true">
                       {p.produto.emoji || "🧸"}
                     </span>
@@ -272,6 +311,25 @@ export function Estoque() {
                       {ESTILO[c.situacao].rotulo}
                     </span>
                     <span className="w-14 text-right text-xl font-extrabold tabular-nums text-gray-900">{c.quantidade}</span>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => setAjuste({ tipo: "entrada", produto: p.produto, quantidadeAtual: c.quantidade })}
+                        aria-label={`Enviar ${p.produto.nome}`}
+                        className="btn-success flex-1 whitespace-nowrap px-3 py-2 text-sm sm:flex-none"
+                      >
+                        ＋ Enviar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAjuste({ tipo: "saida", produto: p.produto, quantidadeAtual: c.quantidade })}
+                        disabled={c.quantidade <= 0}
+                        aria-label={`Tirar ${p.produto.nome}`}
+                        className="btn-danger flex-1 whitespace-nowrap px-3 py-2 text-sm sm:flex-none"
+                      >
+                        － Tirar
+                      </button>
+                    </div>
                   </li>
                 );
               })}
@@ -335,9 +393,18 @@ export function Estoque() {
         )}
 
         <p className="mt-3 text-xs text-gray-500">
-          🔴 zerado · 🟡 no mínimo ou abaixo · o mínimo é o da loja ou, se não tiver, o do produto. Clique no nome da loja para ver só ela.
+          🔴 zerado · 🟡 no mínimo ou abaixo · o mínimo é o da loja ou, se não tiver, o do produto. Clique no nome da loja para ver só ela e enviar ou tirar produto.
         </p>
       </main>
+      {ajuste && umaLoja && (
+        <AjusteEstoqueModal
+          {...ajuste}
+          loja={umaLoja}
+          opcoes={foraDaLoja}
+          onClose={() => setAjuste(null)}
+          onSalvo={(mensagem) => aoSalvarAjuste(umaLoja.id, mensagem)}
+        />
+      )}
       <Footer />
     </div>
   );
