@@ -54,9 +54,27 @@ function abrirJanelaWhatsapp() {
 
 // Navega pra URL do WhatsApp usando a janela pré-aberta (desktop) ou a
 // própria aba (celular). Ver abrirJanelaWhatsapp() acima pro porquê.
-function navegarParaWhatsapp(janelaPreAberta, url) {
+//
+// No celular, antes de cair no wa.me, tenta o compartilhamento nativo só com
+// o texto (o mesmo caminho que já funciona quando tem foto dos contadores).
+// Em alguns aparelhos o redirecionamento wa.me -> api.whatsapp.com -> app
+// abre o WhatsApp e ele fecha na hora, perdendo a mensagem — acontecia nas
+// máquinas sem contador (takeball etc.), que nunca têm foto e por isso
+// sempre iam pelo wa.me.
+async function navegarParaWhatsapp(janelaPreAberta, url, mensagem) {
   if (ehDispositivoMovel()) {
     if (janelaPreAberta && !janelaPreAberta.closed) janelaPreAberta.close();
+    if (mensagem && navigator.share) {
+      try {
+        await navigator.share({ text: mensagem });
+        return;
+      } catch (err) {
+        // Operador fechou o menu de compartilhar: não força o wa.me. A
+        // mensagem continua salva para o botão de reenviar.
+        if (err?.name === "AbortError") return;
+        console.error("Compartilhamento nativo falhou, usando wa.me:", err);
+      }
+    }
     window.location.href = url;
     return;
   }
@@ -1428,7 +1446,7 @@ export function Movimentacoes() {
     }
 
     const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-    navegarParaWhatsapp(janelaPreAberta, url);
+    await navegarParaWhatsapp(janelaPreAberta, url, mensagem);
   };
 
   const enviarUltimaMensagemSalva = async () => {
@@ -1476,7 +1494,7 @@ export function Movimentacoes() {
     }
 
     const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-    navegarParaWhatsapp(janelaPreAberta, url);
+    await navegarParaWhatsapp(janelaPreAberta, url, mensagem);
   };
 
   const resetFluxoWhatsappBypass = () => {
